@@ -17,6 +17,7 @@ def invoice_payload(invoice, user, language="en", *, mobile=False, platform="unk
 
         payable = invoice_payment_allowed(user, invoice)
     cancellable = False
+    legacy_mock_route = False
     receipt = (
         prepared["receipt"]
         if prepared is not None
@@ -79,25 +80,22 @@ def invoice_payload(invoice, user, language="en", *, mobile=False, platform="unk
                 payment_status__in=["created", "pending", "authorized"]
             ).exists()
         )
+        legacy_mock_route = (
+            not route["enabled"]
+            and fake_provider_available()
+            and checkout_available()
+            and not (
+                invoice.purpose == "subscription"
+                and getattr(settings, "COMMERCE_SUBSCRIPTION_SANDBOX_ENABLED", False)
+            )
+        )
         payable = bool(
             authority
             and invoice.status == "due"
             and invoice.purpose
             in {"subscription", "advertising", "promotion", "maintenance"}
             and not unresolved
-            and (
-                route["enabled"]
-                or (
-                    checkout_available()
-                    and fake_provider_available()
-                    and not (
-                        invoice.purpose == "subscription"
-                        and getattr(
-                            settings, "COMMERCE_SUBSCRIPTION_SANDBOX_ENABLED", False
-                        )
-                    )
-                )
-            )
+            and (route["enabled"] or legacy_mock_route)
         )
         cancellable = bool(
             authority
@@ -107,7 +105,8 @@ def invoice_payload(invoice, user, language="en", *, mobile=False, platform="unk
         )
     payload = {
         "purchase_routing": routing(invoice.purpose),
-        "purchase_route": route,
+        # A null route selects the legacy mock quote/checkout contract.
+        "purchase_route": None if payable and legacy_mock_route else route,
         "organization_id": (
             str(invoice.organization.id) if invoice.organization_id else ""
         ),

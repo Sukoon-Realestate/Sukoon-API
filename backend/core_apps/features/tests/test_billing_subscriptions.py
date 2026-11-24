@@ -102,6 +102,14 @@ def test_invoice_review_then_mock_payment_activates_once(
     response, request = issue(client, plan, workspace)
     invoice = body(response, 201)
     assert invoice["status"] == "due" and invoice["paid_minor"] == 0
+    mobile_invoice = body(
+        client.get(
+            ROOT + f"billing/invoices/{invoice['id']}/",
+            {"projection": "mobile_v1", "platform": "android"},
+        )
+    )
+    assert "pay" in mobile_invoice["allowed_actions"]
+    assert mobile_invoice["purchase_route"] is None
     assert (
         not PaymentAttempt.objects.exists() and not AccountSubscription.objects.exists()
     )
