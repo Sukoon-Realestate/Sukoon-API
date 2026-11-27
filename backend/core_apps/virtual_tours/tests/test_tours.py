@@ -160,9 +160,19 @@ def test_expired_receipt_remains_a_tombstone(auth_client, property_obj):
     assert PropertyVirtualTour.objects.count() == 1
 
 
-def test_media_cycle_must_be_complete(auth_client, property_obj):
-    property_obj.images.all().delete()
-    assert create(auth_client, property_obj).status_code == 409
+@pytest.mark.parametrize("source", ["cover", "gallery", None])
+def test_tour_requires_a_photo_and_accepts_no_video(auth_client, property_obj, source):
+    images = property_obj.images.all()
+    if source == "gallery":
+        images = images.exclude(image="photo-0.jpg")
+    images.delete()
+    type(property_obj).objects.filter(pk=property_obj.pk).update(
+        main_image="cover.jpg" if source == "cover" else "",
+        video="",
+        video_duration=None,
+    )
+    response = create(auth_client, property_obj)
+    assert response.status_code == (201 if source else 409)
 
 
 def test_edit_concurrency_immutability_and_cross_revision_assets(property_obj):

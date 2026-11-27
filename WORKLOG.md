@@ -1709,3 +1709,22 @@ Sprint 3 final regression work: all 497 original records reconciled, including 4
 18 November 2026 Sprint 3 continuation: final complete-app gate is green, 13,757 passes / 45 intentional skips / zero failures across 456 files, exit zero and no active tests (reruns/20261117-231822). Final core 345 passes. Final MVP identity/count/navigation checks 132 passes/one deferred-group skip; identity/account/badge full-mode checks 150 passes. Native binary built successfully and verified as com.app.sokoon.sprint3qa; strict execution-ledger run resumed after previous approval-review usage failure. All task-owned app source files match the verified isolated snapshot. Native result still pending.
 
 18 November 2026 — Sprint 3 regression recovery completed. All 497 historical records have dispositions (495 matching passing cases; two explicitly superseded by verified current startup-contract checks). Complete app gate: 13,757 passes / 45 intentional skips / zero failures across 456 files, exit zero, no active cases. Complete core: 345 passes. MVP matrix: 264; guide/UI: 35; final MVP identity/count/navigation: 132 with one deferred-group skip. Strict native iOS QA bundle: 53 successful widget journeys, named required-journey ledger verified and process exit zero. Native background repository expect() caused test-guard failure; moved exact GET assertion into the test body, retained preparation/scroll/hit/acknowledgement/no-logout assertions. All four VM cases and final native harness pass. No production source changed after final complete-app gate. Evidence retained under sprint-3-2026-11-17/closure. Connected providers, hosted acceptance and physical-device/profile matrices remain Sprint 4; Sprint 1/2 external blockers stay separate. Changes local/uncommitted; no push/merge/deployment in this continuation.
+
+## 2026-11-27
+
+### Android Make targets
+
+- **What** Added `make sukoon` for the production API and `make sukoon-local` for the local Django API.
+- **Details** Reused the configured Android emulator and the companion Flutter checkout. The local target applies SQLite migrations, starts Uvicorn on loopback, forwards the port with ADB, and cleans up when the Flutter session exits. The local port defaults to 8000 and supports `SUKOON_LOCAL_PORT`.
+- **Verification** Both debug flavors built and launched on the Android 36 emulator. Production guest mode displayed property listings. The local API returned HTTP 200 and ADB reported the expected forwarding rule. Verified cleanup on a completed local smoke run.
+- **Files** `Makefile`, `backend/scripts/run_android.sh`, and `.gitignore`.
+
+### Android targets from the parent directory
+
+- **What** Added a forwarding Makefile in `~/code/sukoon` so both Android targets work from the directory containing the API and Flutter checkouts.
+- **Verification** Dry runs dispatched both targets to the expected Flutter flavor. The parent help command listed both targets.
+
+### Desktop Android emulator responsiveness
+
+- **What** Updated the machine-local Sokoun Android launcher to use hardware GPU rendering by default, lowered the virtual display to 720 × 1600 at 280 dpi, and enabled physical keyboard input.
+- **Verification** Restarted the existing Android 36 virtual device with its data intact, confirmed successful boot, and launched the production-flavor app.

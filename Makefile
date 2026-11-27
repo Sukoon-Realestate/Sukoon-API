@@ -3,6 +3,10 @@ SHELL := /bin/bash
 
 .DEFAULT_GOAL := help
 
+SUKOON_MOBILE_DIR ?= ../sokoun/apps/sokoun_app
+SUKOON_ANDROID_LAUNCHER ?= $(HOME)/.local/bin/sokoun-android
+SUKOON_LOCAL_PORT ?= 8000
+
 # ── Help ────────────────────────────────────────────────
 help:
 	@echo "=========================================================="
@@ -29,6 +33,8 @@ help:
 	@echo "  make landing-build         - Build landing page production bundle"
 	@echo ""
 	@echo "Mobile (Flutter / Melos Monorepo):"
+	@echo "  make sukoon                - Run Android with the production API"
+	@echo "  make sukoon-local          - Run Android with the local Django API"
 	@echo "  make mobile-analyze        - Melos analyze across all packages"
 	@echo "  make mobile-test           - Run Flutter test suite across all packages"
 	@echo "  make mobile-codegen        - Run build_runner code generation"
@@ -82,6 +88,9 @@ landing-build:
 	cd frontend/landing && npm run build
 
 # ── Mobile ──────────────────────────────────────────────
+sukoon sukoon-local:
+	bash backend/scripts/run_android.sh $(if $(filter sukoon,$@),prod,dev) "$(abspath $(SUKOON_MOBILE_DIR))" "$(SUKOON_ANDROID_LAUNCHER)" "$(SUKOON_LOCAL_PORT)"
+
 mobile-analyze:
 	cd mobile && melos exec -- dart analyze .
 
@@ -97,4 +106,4 @@ mobile-translations:
 mobile-clean:
 	cd mobile && melos exec -- flutter clean
 
-.PHONY: help dev backend-run backend-test backend-migrate backend-makemigrations backend-shell backend-clean frontend-install frontend-dev frontend-build frontend-lint landing-install landing-dev landing-build mobile-analyze mobile-test mobile-codegen mobile-translations mobile-clean
+.PHONY: help dev sukoon sukoon-local backend-run backend-test backend-migrate backend-makemigrations backend-shell backend-clean frontend-install frontend-dev frontend-build frontend-lint landing-install landing-dev landing-build mobile-analyze mobile-test mobile-codegen mobile-translations mobile-clean

@@ -226,6 +226,24 @@ def test_property_create_ignores_empty_update_only_keys(
     assert response.status_code == 201, response.content
 
 
+
+def test_property_create_accepts_a_single_cover_without_video(
+    user, apartment_type, cairo_governorate, cairo_city, provider
+):
+    response = _verified_client(user).post(
+        reverse("property-create"),
+        _create_body(
+            apartment_type, cairo_governorate, cairo_city, main_image=real_image("JPEG")
+        ),
+        format="multipart",
+    )
+    assert response.status_code == 201, response.content
+    property_obj = Property.objects.get()
+    assert property_obj.main_image
+    assert not property_obj.video
+    assert provider.call_count == 1
+
+
 @pytest.mark.parametrize(
     "extra",
     [

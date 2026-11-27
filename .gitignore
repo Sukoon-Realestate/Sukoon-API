@@ -16,6 +16,7 @@ __pycache__/
 *$py.class
 *.sqlite3
 dev.sqlite3
+/backend/dev.sqlite3-*
 db.sqlite3
 local_settings.py
 media/support/

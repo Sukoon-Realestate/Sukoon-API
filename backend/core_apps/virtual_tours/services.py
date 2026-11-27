@@ -97,15 +97,11 @@ def create_tour(prop, body):
     )
     target = {target_kind: prop}
     if target_kind == "property":
-        # A saved property must have completed its required ordinary-media cycle.
-        # Cover is separate from PropertyImage on legacy listings.
-        images = set(str(i.image) for i in prop.images.all())
-        if prop.main_image:
-            images.add(str(prop.main_image))
+        # Existing listings may store the cover separately from the gallery.
         require(
-            10 <= len(images) <= 25 and prop.video and prop.video_duration and 1 <= prop.video_duration <= 60,
+            bool(prop.main_image) or prop.images.exclude(image="").exists(),
             "listing_media_incomplete",
-            "Complete the property's required photos and video before preparing a tour.",
+            "Add a property photo before preparing a tour.",
             409,
         )
     else:
