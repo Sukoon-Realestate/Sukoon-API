@@ -1728,3 +1728,17 @@ Sprint 3 final regression work: all 497 original records reconciled, including 4
 
 - **What** Updated the machine-local Sokoun Android launcher to use hardware GPU rendering by default, lowered the virtual display to 720 × 1600 at 280 dpi, and enabled physical keyboard input.
 - **Verification** Restarted the existing Android 36 virtual device with its data intact, confirmed successful boot, and launched the production-flavor app.
+
+## 2026-12-09
+
+### Created dedicated App Review account
+- **What:** Registered a dedicated reviewer account through the production signup endpoint for external TestFlight review.
+- **Why:** Apple requires access to signed-in features before approving Waleed’s beta testing invitation.
+- **Details:** Used the owner’s Gmail plus alias with a generated password stored only in a private ignored credentials file. Registration returned HTTP 201. Email OTP verification, login verification, and reviewer credential setup remain pending.
+- **Files:** Local ignored reviewer credentials and WORKLOG.md.
+
+### Verified and configured App Review login
+- **What:** Verified the dedicated reviewer email using its OTP and confirmed production password login and current-user retrieval both returned HTTP 200.
+- **Why:** Provided Apple access to the app for external TestFlight review.
+- **Details:** Saved the dedicated credentials and accurate normal-account limitations in App Store Connect beta review information. Used owner Gmail plus addressing. Identity-gated features retain ordinary verification requirements. External beta submission and production Apple provider configuration remain pending.
+- **Files:** Private ignored reviewer credential file and WORKLOG.md.

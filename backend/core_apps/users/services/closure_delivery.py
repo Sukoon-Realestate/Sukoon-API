@@ -27,7 +27,10 @@ def deliver(limit=100):
             body = (
                 (
                     "اكتمل إغلاق حسابك. حُفظت السجلات اللازمة للالتزامات السابقة وفق صلاحياتها. / "
-                    "Your account is closed. Required records of previous obligations remain protected."
+                    "Your account is closed. Required records of previous obligations remain protected.\n"
+                    "إذا كنت قد استخدمت تسجيل الدخول باستخدام Apple وما زال التطبيق مدرجًا، يمكنك إزالة وصوله. / "
+                    "If you used Sign in with Apple and the app is still listed, you can remove its access: "
+                    "https://account.apple.com/sign-in-with-apple"
                 )
                 if completed
                 else (

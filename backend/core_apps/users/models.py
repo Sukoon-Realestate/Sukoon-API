@@ -88,6 +88,15 @@ class SocialAccount(TimeStampedModel):
         return f"{self.provider}:{self.provider_uid} -> {self.user.email}"
 
 
+class AppleAuthorizationGrant(models.Model):
+    # Removing the social account during erasure queues each stored grant for revocation.
+    social_account = models.ForeignKey(SocialAccount, null=True, on_delete=models.SET_NULL)
+    client_id = models.CharField(max_length=255)
+    token_digest = models.CharField(max_length=64, unique=True)
+    encrypted_token = models.TextField()
+    retry_at = models.DateTimeField(null=True)
+
+
 class AuthSession(TimeStampedModel):
     user = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="auth_sessions"

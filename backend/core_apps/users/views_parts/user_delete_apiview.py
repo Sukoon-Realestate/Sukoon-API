@@ -71,6 +71,7 @@ class AppleAuthView(APIView):
                 data["token"],
                 data.get("first_name", ""),
                 data.get("last_name", ""),
+                authorization_code=data.get("authorization_code"),
             )
         except ValidationError as exc:
             logger.warning("Apple auth failed: %s", exc.detail)

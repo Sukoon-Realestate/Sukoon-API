@@ -134,3 +134,32 @@ def test_facebook_provider_boundary_and_linking(user, scenario):
     else:
         assert response.status_code == 400
         assert "access" not in response.cookies
+
+
+def test_apple_grant_survives_account_removal_until_revoked(user, settings):
+    from unittest.mock import Mock
+    from core_apps.users.models import AppleAuthorizationGrant
+    from core_apps.users.services import apple_grants
+
+    settings.APPLE_CLIENT_IDS = ["test-client"]
+    apple = importlib.import_module("core_apps.users.services.social_auth_service_parts.authenticate_apple")
+    claims = {"aud": "test-client", "sub": "stable-subject", "email": user.email, "email_verified": True}
+    with patch.object(apple, "_verify_apple", return_value=claims), patch.object(
+        apple, "exchange_code", return_value=("test-refresh-token", "exchanged-id")
+    ):
+        assert apple.authenticate_apple("native-id", authorization_code="test-code").pk == user.pk
+    grant = AppleAuthorizationGrant.objects.get()
+    assert "test-refresh-token" not in grant.encrypted_token
+    assert apple_grants.revoke_detached_grants() == 0
+    grant.social_account.delete()
+    with patch.object(apple_grants, "_post", return_value=Mock(status_code=503)):
+        assert apple_grants.revoke_detached_grants() == 0
+    grant.refresh_from_db()
+    assert grant.retry_at and grant.social_account_id is None
+    AppleAuthorizationGrant.objects.update(retry_at=None)
+    with patch.object(apple_grants, "_post", return_value=Mock(status_code=200)) as post:
+        assert apple_grants.revoke_detached_grants() == 1
+    post.assert_called_once_with("revoke", "test-client", {
+        "token_type_hint": "refresh_token", "token": "test-refresh-token"
+    })
+    assert not AppleAuthorizationGrant.objects.exists()

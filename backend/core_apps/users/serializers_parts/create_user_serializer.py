@@ -157,6 +157,7 @@ class AppleAuthSerializer(serializers.Serializer):
             "blank": "Apple identity token cannot be blank.",
         }
     )
+    authorization_code = serializers.CharField(required=False, max_length=4096)
     first_name = serializers.CharField(required=False, allow_blank=True, default="")
     last_name = serializers.CharField(required=False, allow_blank=True, default="")
 

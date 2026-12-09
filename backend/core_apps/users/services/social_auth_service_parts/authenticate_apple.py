@@ -2,8 +2,10 @@
 
 import requests as http_requests
 from django.conf import settings
-from rest_framework.exceptions import ValidationError
+from django.db import transaction
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from core_apps.users.models import SocialAccount
+from ..apple_grants import exchange_code, store_grant
 from .get_or_create_social_user import (
     logger,
     get_or_create_social_user,
@@ -83,21 +85,37 @@ def _verify_apple(identity_token: str) -> dict:
     raise ValidationError("Apple token is invalid or expired.")
 
 
-def authenticate_apple(identity_token: str, first_name: str = "", last_name: str = ""):
+def authenticate_apple(identity_token: str, first_name: str = "", last_name: str = "",
+                       *, authorization_code=None):
     """Verify an Apple identity token and return a linked, verified User.
 
     first_name / last_name only come from the mobile client on the user's very first
     Apple authorization.
     """
     claims = _verify_apple(identity_token)
+    refresh_token = None
+    if authorization_code:
+        client_id = claims["aud"]
+        if not isinstance(client_id, str) or client_id not in settings.APPLE_CLIENT_IDS:
+            raise ValidationError("Apple sign-in audience is invalid.")
+        refresh_token, exchanged_identity = exchange_code(authorization_code, client_id)
+        exchanged = _verify_apple(exchanged_identity)
+        if exchanged.get("sub") != claims["sub"] or exchanged.get("aud") != client_id:
+            raise ValidationError("Apple sign-in credentials do not match.")
     email = claims.get("email", "")
     # ? Apple sends email_verified as the string "true" or the boolean True
     email_verified = str(claims.get("email_verified", "false")).lower() == "true"
-    return get_or_create_social_user(
-        provider=SocialAccount.PROVIDER_APPLE,
-        provider_uid=claims.get("sub"),
-        email=email,
-        email_verified=email_verified,
-        first_name=first_name,
-        last_name=last_name,
-    )
+    with transaction.atomic():
+        user = get_or_create_social_user(
+            provider=SocialAccount.PROVIDER_APPLE, provider_uid=claims.get("sub"),
+            email=email, email_verified=email_verified,
+            first_name=first_name, last_name=last_name,
+        )
+        if refresh_token:
+            social = SocialAccount.objects.select_for_update().filter(
+                provider=SocialAccount.PROVIDER_APPLE, provider_uid=claims["sub"], user=user,
+            ).first()
+            if social is None or user.closed_at or not user.is_active:
+                raise PermissionDenied("Account unavailable.")
+            store_grant(social, client_id, refresh_token)
+        return user

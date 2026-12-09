@@ -645,6 +645,8 @@ APPLE_CLIENT_IDS = [
     c.strip() for c in getenv("APPLE_CLIENT_IDS", "").split(",") if c.strip()
 ]
 APPLE_DEV_PRIVATE_KEY_PATH = getenv("APPLE_DEV_PRIVATE_KEY_PATH", "").strip()
+APPLE_SIGN_IN_KEY_ID = getenv("APPLE_SIGN_IN_KEY_ID", "").strip()
+APPLE_SIGN_IN_PRIVATE_KEY = getenv("APPLE_SIGN_IN_PRIVATE_KEY", "").replace("\\n", "\n").strip()
 
 FACEBOOK_APP_ID = getenv("FACEBOOK_APP_ID", "").strip()
 
