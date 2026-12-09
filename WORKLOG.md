@@ -1742,3 +1742,22 @@ Sprint 3 final regression work: all 497 original records reconciled, including 4
 - **Why:** Provided Apple access to the app for external TestFlight review.
 - **Details:** Saved the dedicated credentials and accurate normal-account limitations in App Store Connect beta review information. Used owner Gmail plus addressing. Identity-gated features retain ordinary verification requirements. External beta submission and production Apple provider configuration remain pending.
 - **Files:** Private ignored reviewer credential file and WORKLOG.md.
+
+### Restored Apple app-site association endpoint
+- **What:** Configured the deployed API service’s missing SOKOUN_APPLE_TEAM_ID using the verified Apple Developer team JJWY34C957.
+- **Why:** Apple AASA requests returned HTTP 503 and generated Django administrator error email.
+- **Details:** DigitalOcean deployment 74ad8d17-bf7a-4462-8021-f2550ccabc87 reached ACTIVE. Verified HTTP 200 JSON with correct app identifiers at the DigitalOcean origin, api.sukoon.rent and www.sukoon.rent. The deployed Apple login client IDs remain a separate configuration mismatch.
+- **Files:** Runtime platform configuration and WORKLOG.md.
+
+### Configured production Sign in with Apple credentials
+- **What:** Added the production iOS bundle ID to APPLE_CLIENT_IDS, registered the owner-approved dedicated Sign in with Apple key H4445ZX9Y2, and installed its private key as an encrypted DigitalOcean runtime secret.
+- **Why:** The server previously allowed an unrelated Apple client ID and had no key for native authorization-code exchange and token revocation.
+- **Details:** Retained existing audiences for compatibility. Primary App ID com.app.sokoon.real.estate, team JJWY34C957. Apple credential check returned invalid_grant for a deliberately invalid code rather than invalid_client. Deployment 5d7a0d6a-4f67-4ae1-ac00-74f1ccf873bd reached ACTIVE. Association endpoint returned 200 and the authentication endpoint rejected invalid tokens. Real iPhone Apple authorization remains unverified.
+- **Files:** Private ignored .p8 credential, deployed runtime configuration, WORKLOG.md.
+
+### Fixed 500 on the API schema root (`/?format=openapi`)
+- **What:** Renamed the moderation verb attribute on `AdminPropertyDecisionAPIView` and its five subclasses from `action` to `decision`, restoring schema generation.
+- **Why:** Django admin error email "Internal Server Error: /" (release 670ae819). The Sprint 10 decision views set `action`, which DRF reserves for ViewSets; drf_yasg treated these plain APIViews as ViewSet custom actions, iterated their `action_map` (None) and raised TypeError. The custom exception handler turned it into a bare 500, so the email showed no traceback.
+- **Details:** No route, name or contract change; `decide(action=...)` receives the same values. Reproduced locally (500) and verified 200 in MVP and `SUKOON_MVP=false` scopes. Added a regression test that renders the schema and fails if any non-ViewSet APIView defines `action`; confirmed both tests fail without the fix. Admin moderation/Sprint 10/legacy alias suites pass (59 passed). Needs deploy.
+- **Follow-up:** `/.well-known/assetlinks.json` still returns its intentional 503 (and emails admins) because `SOKOUN_ANDROID_PROD_SHA256_FINGERPRINTS` / `SOKOUN_ANDROID_DEV_SHA256_FINGERPRINTS` are unset on the deployment; needs the verified Play App Signing certificate. Django error emails include the Redis URL with its password in clear text (Django's settings filter does not mask URLs); consider rotating it and masking it via a custom exception reporter filter.
+- **Files:** backend/core_apps/admin_api/views/property_views.py, backend/core_apps/common/test_api_schema.py, WORKLOG.md
