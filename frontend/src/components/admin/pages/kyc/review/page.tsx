@@ -41,7 +41,7 @@ function IndividualKycReviewContent({ submissionId }: { submissionId: string }) 
         setKycData(data);
         if (data) setStatus(data.status === 'approved' ? 'مقبول' : data.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة');
       } catch {
-        if (current) showToast('Identity evidence could not be loaded.', 'error');
+        if (current) showToast('تعذّر تحميل مستندات الهوية.', 'error');
       } finally {
         if (current) setIsLoading(false);
       }
@@ -57,8 +57,8 @@ function IndividualKycReviewContent({ submissionId }: { submissionId: string }) 
   const gender = kycData?.gender || 'غير محدد';
 
   const handleConfirmDecision = async () => {
-    if (isDeciding || !modalType || kycData?.id !== submissionId || !kycData?.canReview) { showToast('Load the current pending submission before deciding.', 'error'); return; }
-    if (modalType !== 'approve' && !internalNote.trim()) { showToast('Enter the reason that will be visible to the applicant.', 'error'); return; }
+    if (isDeciding || !modalType || kycData?.id !== submissionId || !kycData?.canReview) { showToast('حمّل الطلب الحالي قيد الانتظار قبل اتخاذ القرار.', 'error'); return; }
+    if (modalType !== 'approve' && !internalNote.trim()) { showToast('اكتب السبب الذي سيظهر لمقدم الطلب.', 'error'); return; }
     if (modalType !== 'approve' && kycData.documentFields?.length) {
       const complete = kycData.documentFields.every(field => {
         const decision = documentDecisions[field];
@@ -83,9 +83,9 @@ function IndividualKycReviewContent({ submissionId }: { submissionId: string }) 
       } else if (modalType === 'reupload') {
         await rejectKyc(kycData.id, internalNote.trim(), documentDecisions);
         setStatus('مرفوض');
-        showToast('Resubmission requested through the recorded rejection reason.', 'success');
+        showToast('تم طلب إعادة الرفع مع سبب الرفض المسجل.', 'success');
       }
-    } catch { showToast('The result was not confirmed. Reload the original record before retrying.', 'error'); } finally {
+    } catch { showToast('لم تتأكد النتيجة. أعد تحميل السجل الأصلي قبل إعادة المحاولة.', 'error'); } finally {
       // Reconcile the authoritative original record before permitting another decision.
       setKycData(null);
       setStatus('غير متاح');
@@ -93,7 +93,7 @@ function IndividualKycReviewContent({ submissionId }: { submissionId: string }) 
         const current = await fetchKycDetail(submissionId);
         setKycData(current);
         if (current) setStatus(current.status === 'approved' ? 'مقبول' : current.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة');
-      } catch { showToast('Reload the page to read the current review result.', 'error'); }
+      } catch { showToast('أعد تحميل الصفحة لمعرفة نتيجة المراجعة الحالية.', 'error'); }
       setIsDeciding(false);
       setModalType(null);
     }

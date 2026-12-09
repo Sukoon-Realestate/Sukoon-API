@@ -251,6 +251,15 @@ EN_TO_AR_MESSAGES.update({
     "The proposed end date has passed. Reject this proposal and review a new current or future date.": "مضى تاريخ الإنهاء المقترح. ارفض الطلب وراجع تاريخًا جديدًا لليوم أو للمستقبل.",
     "Resolve the existing termination or renewal before proposing another end.": "احسم طلب الإنهاء أو التجديد الحالي قبل اقتراح إنهاء آخر.",
 })
+
+from .error_translations import ENGLISH_FOR_ARABIC_SOURCE
+from .error_translations import MESSAGES as ERROR_MESSAGES
+
+# The hand-written catalogs above take precedence over the generated error catalog.
+for en_msg, ar_msg in ERROR_MESSAGES.items():
+    EN_TO_AR_MESSAGES.setdefault(en_msg, ar_msg)
+AR_TO_EN_MESSAGES.update(ENGLISH_FOR_ARABIC_SOURCE)
+
 for en_msg, ar_msg in EN_TO_AR_MESSAGES.items():
     if ar_msg not in AR_TO_EN_MESSAGES:
         AR_TO_EN_MESSAGES[ar_msg] = en_msg

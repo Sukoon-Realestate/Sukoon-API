@@ -11,7 +11,7 @@ const date = (value: unknown) => typeof value === 'string' && Number.isFinite(Da
 
 /** Reject malformed measurements; missing observations are explicitly null. */
 export function validateSystemHealth(value: unknown): asserts value is SystemHealth {
-  const invalid = () => { throw new Error('Invalid system health response'); };
+  const invalid = () => { throw new Error('بيانات حالة النظام غير صالحة.'); };
   if (!object(value)) return invalid();
   const { metrics, telemetry: t, incidents, auditLogs } = value;
   if (!object(metrics) || !['uptime', 'uptimeSub', 'responseTime', 'responseSub',

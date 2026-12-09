@@ -39,13 +39,13 @@ for (const root of ['src', 'landing/src']) {
     for (const fetch of [async () => { throw new Error('Disconnected'); },
       async () => new Response('{}', { status: 500 })]) {
       const c = client(fetch);
-      await assert.rejects(c.api('/api/v1/admin/staff/invite/', { method: 'POST', body: { email: 'a@example.test' } }), /unknown|unconfirmed/);
+      await assert.rejects(c.api('/api/v1/admin/staff/invite/', { method: 'POST', body: { email: 'a@example.test' } }), /لم تتأكد/);
       assert.equal(c.count(), 0);
     }
   });
   test(`${root}: malformed acknowledgment fails closed`, async () => {
     const c = client(async () => new Response(JSON.stringify({ success: true })));
-    await assert.rejects(c.api('/api/v1/admin/staff/invite/', { method: 'POST' }), /Invalid API response/);
+    await assert.rejects(c.api('/api/v1/admin/staff/invite/', { method: 'POST' }), /استجابة الخادم غير صالحة/);
     assert.equal(c.count(), 0);
   });
   test(`${root}: error bodies preserve controlled status without trusting arbitrary JSON`, async () => {
@@ -79,7 +79,7 @@ for (const root of ['src', 'landing/src']) {
     const pending = loadedModule.apiClient('/api/v1/admin/support/');
     token = 'second-account';
     finish(new Response(JSON.stringify({ message: 'Saved', data: { private: 'first account' } })));
-    await assert.rejects(pending, /Account session changed/);
+    await assert.rejects(pending, /تغيّرت جلسة الحساب/);
   });
   test(`${root}: demo routing requires explicit configuration`, async () => {
     const c = client(async () => { throw new Error('Must not contact live server'); }, false);

@@ -36,6 +36,8 @@ export async function apiClient<T = unknown>(endpoint: string, options: RequestO
   const defaultHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
+    // The dashboard is Arabic-only; ask the API for Arabic messages.
+    'Accept-Language': 'ar',
   };
 
   // Bind rejection handling to the credential used by this exact request.
@@ -68,11 +70,11 @@ export async function apiClient<T = unknown>(endpoint: string, options: RequestO
       ...restOptions,
     });
   } catch {
-    throw new Error('Connection interrupted. The result is unknown; refresh the original record before retrying.');
+    throw new Error('انقطع الاتصال ولم تتأكد النتيجة. حدّث السجل الأصلي قبل إعادة المحاولة.');
   }
 
   if (!anonymous && typeof window !== 'undefined' && localStorage.getItem('sukoon_access_token') !== requestToken) {
-    throw new Error('Account session changed. Discard the previous response.');
+    throw new Error('تغيّرت جلسة الحساب. تم تجاهل الاستجابة السابقة.');
   }
 
   if (!response.ok) {
@@ -104,21 +106,21 @@ export async function apiClient<T = unknown>(endpoint: string, options: RequestO
       }
     }
 
-    throw new ApiError(response.status >= 500 ? 'Server outcome is unconfirmed. Refresh the original record before retrying.' : errorMessage, response.status);
+    throw new ApiError(response.status >= 500 ? 'لم تتأكد نتيجة العملية على الخادم. حدّث السجل الأصلي قبل إعادة المحاولة.' : errorMessage, response.status);
   }
 
   const json: unknown = await response.json();
   if (!anonymous && typeof window !== 'undefined' && localStorage.getItem('sukoon_access_token') !== requestToken) {
-    throw new Error('Account session changed. Discard the previous response.');
+    throw new Error('تغيّرت جلسة الحساب. تم تجاهل الاستجابة السابقة.');
   }
   if (!json || typeof json !== 'object' || Array.isArray(json)) {
-    throw new Error('Invalid API response');
+    throw new Error('استجابة الخادم غير صالحة.');
   }
   const envelope = json as Record<string, unknown>;
   if (Object.keys(envelope).length !== 2 || typeof envelope.message !== 'string' ||
       !envelope.message.trim() || !('data' in envelope) ||
       (envelope.data !== null && typeof envelope.data !== 'object')) {
-    throw new Error('Invalid API response');
+    throw new Error('استجابة الخادم غير صالحة.');
   }
   // Keep the dashboard's typed page model while the HTTP body is an array.
   const pageHeaders = ['X-Page', 'X-Per-Page', 'X-Total-Count', 'X-Total-Pages', 'X-Next-Page', 'X-Previous-Page'];
@@ -126,7 +128,7 @@ export async function apiClient<T = unknown>(endpoint: string, options: RequestO
     const integer = (name: string, minimum: number): number => {
       const raw = response.headers.get(name);
       if (raw === null || !/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) < minimum) {
-        throw new Error('Invalid API pagination');
+        throw new Error('بيانات التصفح من الخادم غير صالحة.');
       }
       return Number(raw);
     };
@@ -140,7 +142,7 @@ export async function apiClient<T = unknown>(endpoint: string, options: RequestO
         envelope.data.length > per_page ||
         (next !== null && (next !== page + 1 || next > total_pages)) ||
         (previous !== null && previous !== page - 1)) {
-      throw new Error('Invalid API pagination');
+      throw new Error('بيانات التصفح من الخادم غير صالحة.');
     }
     return { results: envelope.data, count, page, per_page, total_pages,
       next: next === null ? null : `?page=${next}`,

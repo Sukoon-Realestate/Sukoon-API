@@ -62,7 +62,7 @@ export default function ContentModerationPage() {
       await deleteModerationItem(targetId);
       setItems((prev) => prev.filter((i) => i.id !== selectedToDelete.id));
       showToast(`تم حذف المحتوى المخالف "${selectedToDelete.title}" بنجاح`, 'success');
-    } catch { showToast('The result was not confirmed. Refresh the original record before retrying.', 'error'); } finally {
+    } catch { showToast('لم تتأكد النتيجة. حدّث السجل الأصلي قبل إعادة المحاولة.', 'error'); } finally {
       setSelectedToDelete(null);
     }
   };

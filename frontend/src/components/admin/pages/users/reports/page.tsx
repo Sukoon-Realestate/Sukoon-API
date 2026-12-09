@@ -44,10 +44,10 @@ function ReportsQueue() {
       setError('');
       setReports([]);
       try {
-        if (reportId !== null && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(reportId)) throw new Error('Invalid report identifier');
+        if (reportId !== null && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(reportId)) throw new Error('معرف البلاغ غير صالح.');
         const res = await fetchReports(reportId !== null ? { id: reportId } : { status: activeTab }, controller.signal);
         if (!controller.signal.aborted && res?.results) {
-          if (reportId !== null && res.results.some(item => item.id !== reportId)) throw new Error('Unexpected report identity');
+          if (reportId !== null && res.results.some(item => item.id !== reportId)) throw new Error('البلاغ المستلم لا يطابق البلاغ المطلوب.');
           setReports(res.results);
         }
       } catch {
@@ -82,7 +82,7 @@ function ReportsQueue() {
       );
       showToast(`تم إيقاف حساب ${report.reportedUser} وتحديث حالة البلاغ`, 'success');
       setRefresh(value => value + 1);
-    } catch { showToast('The result was not confirmed. Refresh the original record before retrying.', 'error'); }
+    } catch { showToast('لم تتأكد النتيجة. حدّث السجل الأصلي قبل إعادة المحاولة.', 'error'); }
   };
 
   return (

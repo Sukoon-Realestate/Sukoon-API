@@ -13,21 +13,21 @@ export function auditLogPage(response: unknown, requestedPage: number): AuditLog
       !Number.isSafeInteger(value.per_page) || value.per_page! < 1 ||
       !Number.isSafeInteger(value.count) || value.count! < 0 ||
       !Number.isSafeInteger(value.total_pages) || value.total_pages! < 1) {
-    throw new Error('Invalid audit pagination');
+    throw new Error('بيانات تصفح سجل التدقيق غير صالحة.');
   }
   const { page, per_page: perPage, count, total_pages: totalPages } = value as AuditLogPage;
   if (totalPages !== Math.max(1, Math.ceil(count / perPage)) || page > totalPages ||
       value.results.length !== Math.min(perPage, Math.max(0, count - (page - 1) * perPage)) ||
       value.next !== (page < totalPages ? `?page=${page + 1}` : null) ||
       value.previous !== (page > 1 ? `?page=${page - 1}` : null)) {
-    throw new Error('Invalid audit pagination');
+    throw new Error('بيانات تصفح سجل التدقيق غير صالحة.');
   }
   const ids = new Set<string>();
   for (const row of value.results) {
     if (!row || typeof row !== 'object' ||
         !(['id', 'time', 'action', 'typeBadge', 'target', 'operator'] as const)
           .every(field => typeof row[field] === 'string') || !row.id || ids.has(row.id)) {
-      throw new Error('Invalid audit row');
+      throw new Error('أحد صفوف سجل التدقيق غير صالح.');
     }
     ids.add(row.id);
   }
@@ -43,7 +43,7 @@ function csvCell(value: string): string {
 
 export function downloadAuditLogPage(value: AuditLogPage): void {
   const page = auditLogPage(value, value.page);
-  if (page.results.length === 0) throw new Error('No displayed audit rows to export');
+  if (page.results.length === 0) throw new Error('لا توجد صفوف معروضة في سجل التدقيق للتصدير.');
   const rows = [
     ['الوقت', 'الإجراء', 'النوع', 'المستهدف', 'المشرف', 'معرّف السجل'],
     ...page.results.map(row => [row.time, row.action, row.typeBadge, row.target, row.operator, row.id]),

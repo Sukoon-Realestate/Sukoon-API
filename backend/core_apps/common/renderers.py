@@ -35,6 +35,7 @@ def custom_exception_handler(exc, context):
     from rest_framework.views import exception_handler
 
     response = exception_handler(exc, context)
+    language = getattr((context or {}).get("request"), "LANGUAGE_CODE", None)
     if response is None:
         correlation = str(uuid.uuid4())
         logger.error(
@@ -42,11 +43,13 @@ def custom_exception_handler(exc, context):
             correlation,
             type(exc).__name__,
         )
-        response = Response({"message": "An error occurred.", "data": None}, status=500)
+        response = Response(
+            {"message": _extract_message("An error occurred.", language), "data": None},
+            status=500,
+        )
         response["X-Correlation-ID"] = correlation
     else:
         error_metadata(response, response.data, exc)
-        language = getattr((context or {}).get("request"), "LANGUAGE_CODE", None)
         response.data = {
             "message": _extract_message(response.data, language),
             "data": None,

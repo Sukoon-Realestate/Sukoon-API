@@ -43,7 +43,7 @@ export async function exportProperty(id: string) {
   // Fetch again so current server authority, rather than a cached page, permits export.
   const value = await fetchAdminPropertyDetail(id);
   if (!value || String(value.id) !== id) {
-    throw new Error('The property response does not match the requested export.');
+    throw new Error('بيانات العقار المستلمة لا تطابق التصدير المطلوب.');
   }
   const blob = new Blob([JSON.stringify(value, null, 2)], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);

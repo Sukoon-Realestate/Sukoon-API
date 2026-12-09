@@ -11,7 +11,7 @@ export async function fetchAdminFollowups(signal?: AbortSignal): Promise<AdminFo
   if (!data || !Number.isFinite(Date.parse(data.measured_at)) || !Array.isArray(data.results) ||
     data.results.some(row => !row || typeof row.id !== 'string' || typeof row.title !== 'string' ||
       !Number.isSafeInteger(row.count) || row.count < 0 || !destinations.has(row.href))) {
-    throw new Error('Invalid administrative follow-up response');
+    throw new Error('بيانات المتابعات الإدارية غير صالحة.');
   }
   return data;
 }

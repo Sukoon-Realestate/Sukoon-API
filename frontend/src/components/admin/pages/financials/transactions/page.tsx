@@ -22,14 +22,14 @@ function transactionPage(response: unknown, requestedPage: number): TransactionP
       !Number.isSafeInteger(value.per_page) || value.per_page! < 1 ||
       !Number.isSafeInteger(value.count) || value.count! < 0 ||
       !Number.isSafeInteger(value.total_pages) || value.total_pages! < 1) {
-    throw new Error('Invalid transaction pagination');
+    throw new Error('بيانات تصفح المعاملات غير صالحة.');
   }
   const { page, per_page: perPage, count, total_pages: totalPages } = value as TransactionPage;
   if (totalPages !== Math.max(1, Math.ceil(count / perPage)) || page > totalPages ||
       value.results.length !== Math.min(perPage, Math.max(0, count - (page - 1) * perPage)) ||
       value.next !== (page < totalPages ? `?page=${page + 1}` : null) ||
       value.previous !== (page > 1 ? `?page=${page - 1}` : null)) {
-    throw new Error('Invalid transaction pagination');
+    throw new Error('بيانات تصفح المعاملات غير صالحة.');
   }
   return value as TransactionPage;
 }

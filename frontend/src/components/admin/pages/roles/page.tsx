@@ -59,7 +59,7 @@ export default function AdminRolesPage() {
 
   const handleInviteAdmin = async () => {
     if (!user?.canManageStaff || isWriting) return;
-    if (!newAdminName.trim() || !newAdminEmail.trim()) { showToast('Supply the real name and email address.', 'error'); return; }
+    if (!newAdminName.trim() || !newAdminEmail.trim()) { showToast('أدخل الاسم الحقيقي والبريد الإلكتروني.', 'error'); return; }
     const reason = window.prompt('Reason for granting administrative access:');
     if (!reason?.trim()) return;
     setIsWriting(true);
@@ -69,7 +69,7 @@ export default function AdminRolesPage() {
       setRolesList(await fetchRolesSummary());
       showToast('تم حفظ صلاحية الموظف. يتابع الموظف تجهيز الدخول من شاشة الدخول، ثم توثيق الهوية وربط العامل من أمان الحساب. لم يُرسل بريد دعوة.', 'success');
       setNewAdminName(''); setNewAdminEmail(''); setShowInviteModal(false);
-    } catch { showToast('The result was not confirmed. Refresh staff before retrying.', 'error'); }
+    } catch { showToast('لم تتأكد النتيجة. حدّث قائمة الموظفين قبل إعادة المحاولة.', 'error'); }
     finally { setIsWriting(false); }
   };
   const handleDeleteAdmin = async () => {
@@ -82,8 +82,8 @@ export default function AdminRolesPage() {
       setAdminsList((previous) => previous.filter((item) => item.id !== adminToDelete.id));
       setRolesList(await fetchRolesSummary());
       setAdminToDelete(null);
-      showToast('Administrative access revoked.', 'success');
-    } catch { showToast('The result was not confirmed. Refresh staff before retrying.', 'error'); }
+      showToast('تم سحب الصلاحيات الإدارية.', 'success');
+    } catch { showToast('لم تتأكد النتيجة. حدّث قائمة الموظفين قبل إعادة المحاولة.', 'error'); }
     finally { setIsWriting(false); }
   };
 
