@@ -30,7 +30,9 @@ class NotificationListAPIView(generics.ListAPIView):
 
     def get_queryset(self):
         from core_apps.notifications.services.preferences import touch
-        touch(self.request.user, request_scope(self.request))
+        scope = request_scope(self.request, allow_personal=True)
+        for workspace in (("individual", "owner") if scope == "personal" else (scope,)):
+            touch(self.request.user, workspace)
         unread_only = self.request.query_params.get("unread", "").lower() in (
             "true",
             "1",
@@ -38,7 +40,7 @@ class NotificationListAPIView(generics.ListAPIView):
         return NotificationService.get_user_notifications(
             user=self.request.user,
             unread_only=unread_only,
-            scope=request_scope(self.request),
+            scope=request_scope(self.request, allow_personal=True),
         )
 
     def list(self, request, *args, **kwargs):
@@ -49,7 +51,7 @@ class NotificationListAPIView(generics.ListAPIView):
             response = self.get_paginated_response(serializer.data)
             # * Include unread count in response data
             response.data["unread_count"] = NotificationService.get_unread_count(
-                request.user, scope=request_scope(request)
+                request.user, scope=request_scope(request, allow_personal=True)
             )
             return response
 
@@ -57,7 +59,7 @@ class NotificationListAPIView(generics.ListAPIView):
         return Response(
             {
                 "unread_count": NotificationService.get_unread_count(
-                    request.user, scope=request_scope(request)
+                    request.user, scope=request_scope(request, allow_personal=True)
                 ),
                 "results": serializer.data,
             }
@@ -111,7 +113,7 @@ class NotificationMarkAllReadAPIView(APIView):
 
     def post(self, request, *args, **kwargs):
         count = NotificationService.mark_all_as_read(
-            request.user, scope=request_scope(request)
+            request.user, scope=request_scope(request, allow_personal=True)
         )
         return Response(
             {
@@ -132,7 +134,7 @@ class NotificationUnreadCountAPIView(APIView):
 
     def get(self, request, *args, **kwargs):
         count = NotificationService.get_unread_count(
-            request.user, scope=request_scope(request)
+            request.user, scope=request_scope(request, allow_personal=True)
         )
         return Response({"unread_count": count}, status=status.HTTP_200_OK)
 

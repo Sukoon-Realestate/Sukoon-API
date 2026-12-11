@@ -218,3 +218,25 @@ def test_invalid_scope_does_not_mark_anything(auth_client, user):
             == 400
         )
     assert not Notification.objects.filter(is_read=True).exists()
+
+
+def test_personal_inbox_combines_only_owner_and_tenant(auth_client, user, another_user):
+    notices = {
+        scope: Notification.objects.create(user=user, title=scope, data={"scope": scope} if scope == "account" else {"workspace": scope})
+        for scope in (*SPACES, "account")
+    }
+    foreign = Notification.objects.create(user=another_user, title="Private", data={"workspace": "owner"})
+    result = auth_client.get(reverse("notification-list"), {"scope": "personal"})
+    assert result.status_code == 200
+    assert {row["id"] for row in result.data["results"]} == {
+        str(notices["owner"].id), str(notices["individual"].id)
+    }
+    assert result.data["unread_count"] == 2
+    response = auth_client.post(reverse("notification-mark-all-read") + "?scope=personal")
+    assert response.status_code == 200
+    assert response.data["marked_count"] == 2
+    for scope, notice in notices.items():
+        notice.refresh_from_db()
+        assert notice.is_read == (scope in ("owner", "individual"))
+    foreign.refresh_from_db()
+    assert not foreign.is_read

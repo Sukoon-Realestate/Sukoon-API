@@ -35,6 +35,8 @@ class SavedPropertyCardSerializer(serializers.ModelSerializer):
             "bedrooms",
             "bathrooms",
             "area",
+            "floor",
+            "has_elevator",
             "price",
             "price_period",
             "rating",
