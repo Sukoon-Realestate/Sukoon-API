@@ -1,42 +1,60 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { adminPath } from '@/lib/basePath';
-import { useRouter } from 'next/navigation';
 import Link from '@/components/ui/AdminLink';
 import { TableScroll } from '@/components/ui/TableScroll';
 import { Header } from '@/components/layout/Header';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
-import { Search, Building2, Eye, XCircle } from 'lucide-react';
+import { SkeletonLoader } from '@/components/ui/SkeletonLoader';
+import { Building2, CheckCircle2, ClipboardCheck, Clock3, Eye, FilePenLine } from 'lucide-react';
 import {
   fetchAdminProperties,
   fetchAdminPropertyMetrics,
 } from '@/lib/api/properties';
 import { PropertyItem, PropertyMetrics } from '@/lib/api/types';
-import { LogoLoader } from '@/components/ui/LogoLoader';
+import { Notice, SearchField, Stat, Stats, StatusPill, formatNumber, useDebouncedValue } from '@/components/admin/ui';
+
+// The admin API accepts these Arabic labels as status filters.
+const STATUS_TABS = [
+  { id: 'all', label: 'الكل' },
+  { id: 'قيد المراجعة', label: 'قيد المراجعة' },
+  { id: 'مقبول', label: 'مقبول' },
+  { id: 'تعديل', label: 'يحتاج تعديلًا' },
+  { id: 'محظور', label: 'محظور' },
+] as const;
+const STATUS_LABELS: Record<string, string> = { 'تعديل': 'طلب تعديل' };
+
+function place(prop: PropertyItem) {
+  return prop.location || [prop.district, prop.city, prop.governorate].filter(Boolean).join('، ');
+}
 
 export default function PropertiesManagementPage() {
-  const router = useRouter();
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const searchQuery = useDebouncedValue(searchInput.trim(), 350);
   const [propertiesList, setPropertiesList] = useState<PropertyItem[]>([]);
   const [metrics, setMetrics] = useState<PropertyMetrics | null>(null);
   const [typeFilter, setTypeFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [totalCount, setTotalCount] = useState(0);
   const [loadedKey, setLoadedKey] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [loadError, setLoadError] = useState('');
-  const queryKey = JSON.stringify([currentPage, itemsPerPage, searchQuery, typeFilter, refresh]);
+  const queryKey = JSON.stringify([currentPage, itemsPerPage, searchQuery, typeFilter, statusFilter, refresh]);
   const isLoading = loadedKey !== queryKey;
+
+  // A new search term starts from the first page (adjusted during render, not in an effect).
+  const [pageQuery, setPageQuery] = useState(searchQuery);
+  if (pageQuery !== searchQuery) { setPageQuery(searchQuery); setCurrentPage(1); }
 
   useEffect(() => {
     const controller = new AbortController();
     const params: import('@/lib/api/properties').FetchPropertiesParams = { page: currentPage, page_size: itemsPerPage };
-    if (searchQuery.trim()) params.search = searchQuery.trim();
+    if (searchQuery) params.search = searchQuery;
     if (typeFilter !== 'all') params.property_type_id = typeFilter;
+    if (statusFilter !== 'all') params.status = statusFilter;
     void Promise.allSettled([fetchAdminProperties(params, controller.signal), fetchAdminPropertyMetrics(controller.signal)]).then(([properties, metrics]) => {
       if (controller.signal.aborted) return;
       setPropertiesList(properties.status === 'fulfilled' ? properties.value.results : []);
@@ -46,212 +64,121 @@ export default function PropertiesManagementPage() {
       setLoadedKey(queryKey);
     });
     return () => controller.abort();
-  }, [queryKey, currentPage, itemsPerPage, searchQuery, typeFilter]);
+  }, [queryKey, currentPage, itemsPerPage, searchQuery, typeFilter, statusFilter]);
 
   const handleResetFilters = () => {
-    setSearchQuery('');
+    setSearchInput('');
     setTypeFilter('all');
+    setStatusFilter('all');
     setCurrentPage(1);
   };
+  const filtered = !!searchQuery || typeFilter !== 'all' || statusFilter !== 'all';
+  const metric = (value?: number) => !metrics && isLoading ? '…' : metrics ? formatNumber(value) : null;
 
   return (
-    <div className="flex-1 flex flex-col pb-12">
+    <div className="admin-page">
       <Header
         title="إدارة العقارات"
-        subtitle="متابعة كل العقارات المعروضة، المراجعة وإجراءات الموافقة والرفض"
+        subtitle="كل العقارات المدرجة وحالة مراجعتها، مع الانتقال المباشر إلى قرار الموافقة أو طلب التعديل."
+        onRefresh={() => setRefresh(value => value + 1)}
+        refreshing={isLoading}
+        actions={<Link href="/properties/review" className="ui-btn ui-btn-primary"><ClipboardCheck aria-hidden size={17} />طلبات المراجعة{metrics?.pending ? <span className="ui-count">{formatNumber(metrics.pending)}</span> : null}</Link>}
       />
 
-      <div className="admin-page-body min-w-0 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        <Breadcrumbs items={[{ label: 'الرئيسية', href: '/' }, { label: 'إدارة العقارات' }]} />
-        {loadError && !isLoading && <p role="alert">{loadError}<button className="min-h-12 underline px-3" onClick={() => setRefresh(value => value + 1)}>إعادة المحاولة</button></p>}
+      <div className="admin-page-body">
+        {loadError && !isLoading && <Notice tone="error" action={<button type="button" className="ui-btn ui-btn-sm" onClick={() => setRefresh(value => value + 1)}>إعادة المحاولة</button>}>{loadError}</Notice>}
 
-        {/* Search & Filter Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="w-full sm:w-auto text-lg font-extrabold text-[var(--foreground)]">
-            إدارة العقارات
-          </div>
+        <Stats label="ملخص العقارات">
+          <Stat icon={Building2} label="إجمالي العقارات" value={metric(metrics?.total)} />
+          <Stat icon={CheckCircle2} label="نشط ومقبول" value={metric(metrics?.active)} tone="success"
+            hint={metrics ? `${formatNumber(metrics.acceptedToday)} قُبل اليوم` : undefined} />
+          <Stat icon={Clock3} label="قيد المراجعة" value={metric(metrics?.pending)} tone={metrics?.pending ? 'warning' : undefined} href="/properties/review" hint="افتح طابور المراجعة" />
+          <Stat icon={FilePenLine} label="مرفوض أو يحتاج تعديلًا" value={metric(metrics?.rejected)} tone={metrics?.rejected ? 'error' : undefined}
+            hint={metrics ? `${formatNumber(metrics.openReports)} بلاغ مفتوح` : undefined} />
+        </Stats>
 
-          <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-            <div className="relative min-w-0 w-full sm:flex-1 sm:w-80">
-              <input
-                type="text"
-                placeholder="بحث في العقارات، المالك، المدينة..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="w-full pl-4 pr-10 py-2.5 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 transition-all placeholder:text-[var(--text-subtle)] text-[var(--foreground)]"
-              />
-              <Search className="w-4 h-4 text-[var(--text-subtle)] absolute right-3.5 top-3.5" />
+        <section className="ui-panel is-clip" aria-label="قائمة العقارات">
+          <div className="ui-toolbar">
+            <div className="ui-segmented" role="group" aria-label="حالة العقار">
+              {STATUS_TABS.map(tab => <button key={tab.id} type="button" aria-pressed={statusFilter === tab.id}
+                onClick={() => { setStatusFilter(tab.id); setCurrentPage(1); }}>{tab.label}</button>)}
             </div>
-
-            <label className="flex min-w-0 w-full flex-col gap-1 text-sm sm:max-w-60">
-              نوع العقار
-              <select aria-label="نوع العقار" value={typeFilter} disabled={isLoading || !metrics?.propertyTypes}
-                onChange={event => { setTypeFilter(event.target.value); setCurrentPage(1); }}
-                className="min-h-12 w-full min-w-0 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] px-3">
+            <div className="ui-actions">
+              <SearchField value={searchInput} onChange={setSearchInput} placeholder="العقار أو المالك أو المدينة…" label="بحث في العقارات" />
+              <select aria-label="نوع العقار" className="ui-select" style={{ width: 'auto', minWidth: '10rem' }} value={typeFilter} disabled={isLoading || !metrics?.propertyTypes}
+                onChange={event => { setTypeFilter(event.target.value); setCurrentPage(1); }}>
                 <option value="all">جميع الأنواع</option>
                 {metrics?.propertyTypes?.map(kind => <option key={kind.id} value={kind.id}>
                   {kind.name}{kind.is_active ? '' : ' — موقوف للاختيار الجديد'}
                 </option>)}
               </select>
-              {!isLoading && !metrics?.propertyTypes && <span role="status">تعذر تحميل أنواع العقارات. أعد المحاولة.</span>}
-            </label>
-          </div>
-        </div>
-
-        {/* 4 Metric Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-2xl font-black text-[var(--foreground)] mb-1">
-              {metrics?.total.toLocaleString() ?? 'غير متاح'}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-subtle)]">
-              إجمالي العقارات
             </div>
           </div>
+          {!isLoading && !metrics?.propertyTypes && <div style={{ padding: '.75rem 1.25rem 0' }}><Notice tone="warning" role="status">تعذر تحميل أنواع العقارات؛ التصفية حسب النوع غير متاحة حاليًا.</Notice></div>}
 
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-2xl font-black text-emerald-600 mb-1">
-              {metrics?.active ?? 'غير متاح'}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-subtle)]">نشط ومقبول</div>
-          </div>
-
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-2xl font-black text-amber-500 mb-1">
-              {metrics?.pending ?? 'غير متاح'}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-subtle)]">
-              قيد المراجعة
-            </div>
-          </div>
-
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-2xl font-black text-rose-500 mb-1">
-              {metrics?.rejected ?? 'غير متاح'}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-subtle)]">مرفوض / مخفي</div>
-          </div>
-        </div>
-
-        {/* Properties Data Table */}
-        <div className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-[var(--shadow-card)] overflow-hidden">
-          <TableScroll>
-            <table className="w-full text-right border-collapse">
-              <thead>
-                <tr className="bg-[var(--table-header-bg)] border-b border-[var(--card-border)] text-[var(--text-muted)] text-xs font-bold">
-                  <th className="py-4 px-6">العقار</th>
-                  <th className="py-4 px-6">المالك</th>
-                  <th className="py-4 px-6">النوع</th>
-                  <th className="py-4 px-6">الحالة</th>
-                  <th className="py-4 px-6">السعر</th>
-                  <th className="py-4 px-6">المشاهدات</th>
-                  <th className="py-4 px-6 text-center">إجراء</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--divider)] text-sm">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan={7} className="py-12 text-center text-[var(--text-muted)]">
-                      <LogoLoader showLabel label="جاري تحميل قائمة العقارات من الخادم..." />
-                    </td>
-                  </tr>
-                ) : propertiesList.length > 0 ? (
-                  propertiesList.map((prop) => (
-                    <tr
-                      key={prop.id}
-                      className="hover:bg-[var(--table-row-hover)] transition-colors"
-                    >
-                      <td className="py-4 px-6 font-bold text-[var(--foreground)] flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-[var(--badge-bg-muted)] text-[var(--text-muted)] flex items-center justify-center shrink-0">
-                          <Building2 className="w-4 h-4" />
-                        </div>
-                        <Link
-                          href={`/properties/${prop.id}`}
-                          className="hover:text-teal-400 transition-colors"
-                        >
-                          {prop.title}
-                        </Link>
-                      </td>
-                      <td className="py-4 px-6 text-[var(--text-muted)] font-medium text-xs">
-                        {prop.owner || '—'}
-                      </td>
-                      <td className="py-4 px-6">
-                        <span className="bg-teal-50 text-teal-700 dark:bg-teal-500/10 dark:text-teal-400 border border-teal-200/60 text-xs font-bold px-2.5 py-0.5 rounded-full">
-                          {prop.type}
-                        </span>
-                      </td>
-                      <td className="py-4 px-6">
-                        {prop.status === 'مقبول' && (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30">
-                            مقبول ✓
-                          </span>
-                        )}
-                        {prop.status === 'قيد المراجعة' && (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30">
-                            قيد المراجعة ⏱
-                          </span>
-                        )}
-                        {prop.status === 'مرفوض' && (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30">
-                            مرفوض ✗
-                          </span>
-                        )}
-                        {prop.status === 'تعديل' && (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30">
-                            طلب تعديل ↻
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-4 px-6 font-bold text-teal-700 dark:text-teal-400 text-xs dir-ltr text-right">
-                        {prop.price}
-                      </td>
-                      <td className="py-4 px-6 text-[var(--text-muted)] text-xs font-medium">
-                        {prop.views || 0}
-                      </td>
-                      <td className="py-4 px-6">
-                        <div className="flex items-center justify-center gap-2">
-                          <Link
-                            href={`/properties/review?id=${prop.id}`}
-                            className="inline-flex items-center gap-1 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-colors cursor-pointer btn-press shadow-xs"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>مراجعة</span>
-                          </Link>
-                          {prop.status !== 'مرفوض' && (
-                            <button
-                              onClick={() => { router.push(adminPath(`/properties/review?id=${encodeURIComponent(prop.id)}`)); }}
-                              className="inline-flex items-center gap-1 bg-rose-50 text-rose-700 border border-rose-200/80 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30 dark:hover:bg-rose-500/25 text-xs font-bold px-3 py-1.5 rounded-lg transition-colors cursor-pointer btn-press"
-                            >
-                              <XCircle className="w-3.5 h-3.5" />
-                              <span>مراجعة</span>
-                            </button>
-                          )}
-                        </div>
-                      </td>
+          {isLoading ? <SkeletonLoader variant="table-row" count={6} />
+            : propertiesList.length === 0 ? (
+              <EmptyState
+                icon={<Building2 aria-hidden />}
+                title={filtered ? 'لا يوجد عقار يطابق التصفية' : 'لا توجد عقارات مدرجة بعد'}
+                description={filtered ? 'ابحث باسم العقار أو المالك، أو غيّر الحالة والنوع.' : 'ستظهر العقارات هنا فور إرسالها من الملاك.'}
+                actionLabel="إعادة ضبط التصفية"
+                onAction={filtered ? handleResetFilters : undefined}
+              />
+            ) : (
+              <TableScroll label="جدول العقارات">
+                <table className="ui-table">
+                  <thead>
+                    <tr>
+                      <th>العقار</th>
+                      <th>المالك</th>
+                      <th>النوع</th>
+                      <th>الحالة</th>
+                      <th className="is-num">السعر</th>
+                      <th className="is-num">المشاهدات</th>
+                      <th className="is-actions"><span className="sr-only">الإجراءات</span></th>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={7} className="p-0 border-0">
-                      <EmptyState
-                        title="لم نجد أي عقار يطابق خيارات البحث"
-                        description="جرب البحث باسم العقار، اسم المالك، أو تغيير الفئة لتسريع العثور على الإدراج المطلوب."
-                        onReset={handleResetFilters}
-                      />
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </TableScroll>
+                  </thead>
+                  <tbody>
+                    {propertiesList.map((prop) => {
+                      const image = prop.main_image || prop.image;
+                      return <tr key={prop.id}>
+                        <td style={{ minWidth: '15rem' }}>
+                          <div className="ui-cell-main">
+                            <span className="ui-thumb" aria-hidden>
+                              {/* eslint-disable-next-line @next/next/no-img-element -- signed media URLs are served as-is */}
+                              {image ? <img src={image} alt="" loading="lazy" /> : <Building2 size={18} />}
+                            </span>
+                            <div>
+                              <Link href={`/properties/${prop.id}`} className="ui-cell-title">{prop.title}</Link>
+                              <span className="ui-cell-sub">{place(prop) || 'الموقع غير محدد'}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td>{prop.owner || prop.owner_name ? <span className="ui-cell-title">{prop.owner || prop.owner_name}</span> : <span className="is-muted">—</span>}</td>
+                        <td><span className="ui-badge is-neutral">{prop.type || prop.property_type || '—'}</span></td>
+                        <td><StatusPill value={prop.status} label={STATUS_LABELS[prop.status]} /></td>
+                        <td className="is-num is-nowrap">{typeof prop.price === 'number' ? formatNumber(prop.price) : prop.price || '—'}</td>
+                        <td className="is-num is-muted">{formatNumber(prop.views ?? 0)}</td>
+                        <td className="is-actions">
+                          <div>
+                            <Link href={`/properties/review?id=${encodeURIComponent(prop.id)}`} className={`ui-btn ui-btn-sm ${prop.status === 'قيد المراجعة' ? 'ui-btn-primary' : ''}`}>
+                              <ClipboardCheck aria-hidden size={15} />مراجعة
+                            </Link>
+                            <Link href={`/properties/${prop.id}`} className="ui-btn ui-btn-sm ui-btn-ghost ui-btn-icon" title="تفاصيل العقار" aria-label={`تفاصيل ${prop.title}`}>
+                              <Eye aria-hidden size={16} />
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>;
+                    })}
+                  </tbody>
+                </table>
+              </TableScroll>
+            )}
 
-          {/* Pagination */}
-          <Pagination
+          {!isLoading && <Pagination
             currentPage={currentPage}
-            totalPages={Math.max(1, Math.ceil((totalCount || 0) / (itemsPerPage || 10)))}
             totalItems={totalCount || 0}
             itemsPerPage={itemsPerPage}
             onPageChange={setCurrentPage}
@@ -259,11 +186,9 @@ export default function PropertiesManagementPage() {
               setItemsPerPage(size);
               setCurrentPage(1);
             }}
-          />
-        </div>
+          />}
+        </section>
       </div>
-
-
     </div>
   );
 }

@@ -6,6 +6,8 @@ import { PolicyMedia } from './PolicyMedia';
 import { Header } from '@/components/layout/Header';
 import { ApiError } from '@/lib/api/client';
 import { fetchPolicyCases, fetchPolicyCase, reviewPolicyCase, type PolicyCase, type PolicyAction, type PolicyCommand } from '@/lib/api/chatPolicy';
+import { MessageSquareWarning, RefreshCw, Scale } from 'lucide-react';
+import { Badge, Empty, Notice, Panel, SkeletonRows, StatusPill, formatDateTime } from '@/components/admin/ui';
 
 const labels: Record<string, string> = { warning: 'تنبيه', review: 'مراجعة دون إيقاف', pending_review: 'إيقاف مؤقت للمراجعة', permanent: 'إيقاف بقرار الإدارة', released: 'تم رفع الإيقاف', dismissed: 'أُغلق دون مخالفة' };
 const actions: Record<PolicyAction, string> = { dismiss: 'رفض البلاغ', release: 'رفع الإيقاف', keep_restricted: 'استمرار الإيقاف للمراجعة', ban: 'إيقاف دائم بقرار الإدارة' };
@@ -55,41 +57,73 @@ export default function ChatPolicyPage() {
       } else setError('النتيجة غير مؤكدة. حدّث الحالة أو أعد نفس العملية؛ لا تصدر قرارًا جديدًا قبل التحقق.');
     } finally { setBusy(false); }
   }
-  return <div className="flex-1" dir="rtl">
-    <Header title="مراجعة محادثات التأجير" subtitle="تحقق من السياق والفاعل والاعتراض قبل اتخاذ القرار" />
-    <PolicyStatus />
-    <main className="p-4 md:p-8 grid gap-6 lg:grid-cols-2">
-      {error && <p role="alert" className="lg:col-span-2 text-red-600">{error}</p>}
-      <section aria-label="قائمة المراجعات" className="space-y-3">
-        {listLoading && <p role="status">جارٍ تحميل المراجعات…</p>}
-        {!listLoading && !error && items.length === 0 && <p>لا توجد حالات لعرضها.</p>}
-        <button className="min-h-12 underline" disabled={busy || listLoading} onClick={() => setRefresh(value => value + 1)}>تحديث قائمة المراجعات</button>
-        {items.map(item => <button disabled={busy || listLoading || (Boolean(pending) && selected?.id !== item.id)} key={item.id} onClick={() => void open(item.id)} className="w-full border rounded-xl p-4 text-start min-h-12">
-          <strong>{labels[item.state] ?? item.state}</strong>
-          <p>{new Date(item.created_at).toLocaleString('ar-EG')}</p>
-          {item.appeal_submitted && <p>يوجد اعتراض</p>}
-          {item.review_overdue && <p className="text-red-600">تجاوزت ٤٨ ساعة — أولوية للمراجعة</p>}
-        </button>)}
-        <div className="flex gap-4"><button className="min-h-12" disabled={busy || listLoading || Boolean(pending) || page === 1} onClick={() => setPage(page - 1)}>السابق</button><button className="min-h-12" disabled={busy || listLoading || Boolean(pending) || !more} onClick={() => setPage(page + 1)}>التالي</button></div>
-      </section>
-      {selected && <section aria-label="الأدلة والقرار" className="space-y-4 border rounded-xl p-4 break-words">
-        <h2 className="font-bold">{labels[selected.state] ?? selected.state}</h2>
-        <p>الفاعل: <bdi>{selected.subject_id}</bdi></p>
-        <p>رقم الهاتف وحده أو تنسيق زيارة ليس مخالفة. رفض طلب الطرف الآخر لا يبرر إيقاف الرافض.</p>
-        {selected.evidence?.messages?.map(message => <article className="border rounded-lg p-3" key={message.message_id}>
-          <p className="whitespace-pre-wrap" dir="auto">{message.text}</p>
-          {message.media.map(media => <div key={media.source}><p dir="auto" className="whitespace-pre-wrap">{media.uncertain ? 'استخراج غير مؤكد: ' : 'نص مستخرج: '}{media.text}</p><PolicyMedia caseId={selected.id} mediaId={media.source} kind={media.kind} /></div>)}
-        </article>)}
-        {selected.evidence?.verdict?.evidence.map((e, i) => <blockquote key={i} className="border-s-4 ps-3" dir="auto">{e.quote}</blockquote>)}
-        {selected.appeal && <div><h3 className="font-bold">اعتراض المستخدم</h3><p dir="auto" className="whitespace-pre-wrap">{selected.appeal.text}</p></div>}
-        {selected.actions?.map(item => <p key={item.revision}>{actions[item.action as PolicyAction]} — {item.notes}</p>)}
-        <button className="min-h-12 underline" disabled={busy} onClick={() => void open(selected.id)}>تحديث الحالة والأدلة</button>
-        <label className="block">القرار<select className="block border rounded p-3 w-full" disabled={busy || Boolean(pending)} value={action} onChange={e => { setAction(e.target.value as PolicyAction); setConfirmed(false); }}>{Object.entries(actions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="block">سبب القرار<textarea className="block border rounded p-3 w-full" rows={4} minLength={10} maxLength={3000} value={notes} disabled={busy || Boolean(pending)} onChange={e => setNotes(e.target.value)} /></label>
-        <label className="flex gap-3 items-center min-h-12"><input type="checkbox" checked={confirmed} disabled={busy || Boolean(pending)} onChange={e => setConfirmed(e.target.checked)} />راجعت الأدلة والاعتراض وأؤكد هذا القرار</label>
-        <button className="min-h-12 border rounded px-6" disabled={busy || (!pending && (!confirmed || notes.trim().length < 10))} onClick={() => void decide()}>{busy ? 'جارٍ الحفظ…' : pending ? 'إعادة نفس العملية' : 'تسجيل القرار'}</button>
-        <p>رفع الإيقاف يزيل أثر هذه الحالة فقط. تظل أي قيود أخرى فعالة، وتظل الالتزامات القائمة متاحة.</p>
-      </section>}
-    </main>
+  const stateTone = (state: string) => state === 'permanent' ? 'error' : state === 'pending_review' ? 'warning' : state === 'released' || state === 'dismissed' ? 'neutral' : 'info';
+  return <div className="admin-page">
+    <Header title="مراجعة محادثات التأجير" subtitle="تحقق من السياق والفاعل والاعتراض قبل اتخاذ القرار."
+      onRefresh={() => { if (!busy && !listLoading) setRefresh(value => value + 1); }} refreshing={listLoading} />
+    <div className="admin-page-body">
+      <PolicyStatus />
+      {error && <Notice tone="error" role="alert">{error}</Notice>}
+      <div className="ui-grid-side">
+        <Panel title="الحالات" icon={MessageSquareWarning} bodyClassName="none" clip aria-label="قائمة المراجعات"
+          footer={<nav className="ui-pager" aria-label="صفحات الحالات"><span>الصفحة <strong>{page}</strong></span><div className="ui-actions">
+            <button type="button" className="ui-btn ui-btn-sm" disabled={busy || listLoading || Boolean(pending) || page === 1} onClick={() => setPage(page - 1)}>السابق</button>
+            <button type="button" className="ui-btn ui-btn-sm" disabled={busy || listLoading || Boolean(pending) || !more} onClick={() => setPage(page + 1)}>التالي</button>
+          </div></nav>}>
+          {listLoading ? <SkeletonRows rows={4} label="جارٍ تحميل المراجعات…" />
+            : !error && items.length === 0 ? <Empty icon={MessageSquareWarning} title="لا توجد حالات" description="لا توجد محادثات بانتظار المراجعة." />
+            : <div className="ui-list" role="list">{items.map(item => <div key={item.id} role="listitem" style={{ padding: 0 }}>
+              <button type="button" className="ui-select-row" aria-pressed={selected?.id === item.id} disabled={busy || listLoading || (Boolean(pending) && selected?.id !== item.id)} onClick={() => void open(item.id)}>
+                <span className="ui-list-title" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.35rem' }}>
+                  <StatusPill value={labels[item.state] ?? item.state} tone={stateTone(item.state)} />
+                  {item.appeal_submitted && <Badge tone="info">يوجد اعتراض</Badge>}
+                  {item.review_overdue && <Badge tone="error">تجاوزت ٤٨ ساعة</Badge>}
+                </span>
+                <span className="ui-list-sub">{formatDateTime(item.created_at)}</span>
+              </button>
+            </div>)}</div>}
+        </Panel>
+
+        {selected ? <Panel title={labels[selected.state] ?? selected.state} icon={Scale} aria-label="الأدلة والقرار"
+          description={<>الفاعل: <bdi dir="ltr">{selected.subject_id}</bdi></>}
+          actions={<button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" disabled={busy} onClick={() => void open(selected.id)}><RefreshCw aria-hidden size={14} />تحديث الأدلة</button>}>
+          <div className="ui-grid" style={{ gap: '1.1rem' }}>
+            <Notice tone="info">رقم الهاتف وحده أو تنسيق زيارة ليس مخالفة. رفض طلب الطرف الآخر لا يبرر إيقاف الرافض.</Notice>
+            {!!selected.evidence?.messages?.length && <div className="ui-grid" style={{ gap: '.6rem' }}>
+              <h3 className="ui-label">الرسائل محل المراجعة</h3>
+              {selected.evidence.messages.map(message => <article className="ui-chat-evidence" key={message.message_id}>
+                <p dir="auto">{message.text}</p>
+                {message.media.map(media => <div key={media.source} className="ui-grid" style={{ gap: '.4rem' }}>
+                  <p dir="auto" className="ui-help" style={{ whiteSpace: 'pre-wrap' }}>{media.uncertain ? 'استخراج غير مؤكد: ' : 'نص مستخرج: '}{media.text}</p>
+                  <PolicyMedia caseId={selected.id} mediaId={media.source} kind={media.kind} />
+                </div>)}
+              </article>)}
+            </div>}
+            {!!selected.evidence?.verdict?.evidence.length && <div className="ui-grid" style={{ gap: '.5rem' }}>
+              <h3 className="ui-label">مقتطفات استند إليها التحليل الآلي</h3>
+              {selected.evidence.verdict.evidence.map((e, i) => <blockquote key={i} className="ui-quote" dir="auto">{e.quote}</blockquote>)}
+            </div>}
+            {selected.appeal && <div className="ui-grid" style={{ gap: '.4rem' }}><h3 className="ui-label">اعتراض المستخدم</h3><p dir="auto" className="ui-chat-evidence" style={{ whiteSpace: 'pre-wrap' }}>{selected.appeal.text}</p></div>}
+            {!!selected.actions?.length && <div className="ui-grid" style={{ gap: '.4rem' }}><h3 className="ui-label">القرارات السابقة</h3><ol className="ui-timeline">{selected.actions.map(item => <li key={item.revision}><div className="ui-timeline-title">{actions[item.action as PolicyAction]}</div><div className="ui-timeline-meta">{item.notes}</div></li>)}</ol></div>}
+
+            <div className="ui-grid" style={{ gap: '.9rem', paddingTop: '1rem', borderTop: '1px solid var(--line)' }}>
+              <h3 className="ui-label">القرار</h3>
+              <div className="ui-options" role="radiogroup" aria-label="القرار">
+                {Object.entries(actions).map(([value, label]) => <label key={value} className="ui-option">
+                  <input type="radio" name="policy-action" value={value} checked={action === value} disabled={busy || Boolean(pending)} onChange={() => { setAction(value as PolicyAction); setConfirmed(false); }} />
+                  <span><strong>{label}</strong></span>
+                </label>)}
+              </div>
+              <label className="ui-field"><span className="ui-label">سبب القرار <small>(10 أحرف على الأقل)</small></span><textarea className="ui-textarea" rows={4} minLength={10} maxLength={3000} value={notes} disabled={busy || Boolean(pending)} onChange={e => setNotes(e.target.value)} /></label>
+              <label className="ui-check"><input type="checkbox" checked={confirmed} disabled={busy || Boolean(pending)} onChange={e => setConfirmed(e.target.checked)} />راجعت الأدلة والاعتراض وأؤكد هذا القرار</label>
+              <div className="ui-actions">
+                <button type="button" className={`ui-btn ${action === 'ban' ? 'ui-btn-danger-solid' : 'ui-btn-primary'}`} disabled={busy || (!pending && (!confirmed || notes.trim().length < 10))} onClick={() => void decide()}>{busy ? 'جارٍ الحفظ…' : pending ? 'إعادة نفس العملية' : 'تسجيل القرار'}</button>
+              </div>
+              <p className="ui-help">رفع الإيقاف يزيل أثر هذه الحالة فقط. تظل أي قيود أخرى فعالة، وتظل الالتزامات القائمة متاحة.</p>
+            </div>
+          </div>
+        </Panel> : <div className="ui-panel"><Empty icon={Scale} title="اختر حالة للمراجعة" description="افتح حالة من القائمة لعرض الأدلة والاعتراض وتسجيل القرار." /></div>}
+      </div>
+    </div>
   </div>;
 }

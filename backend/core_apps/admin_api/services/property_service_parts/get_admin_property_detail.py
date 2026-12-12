@@ -89,7 +89,7 @@ def get_admin_property_detail(property_id, *, reviewer=None):
         "owner_id": str(prop.owner.id),
         "owner_email": prop.owner.email,
         "owner_phone": (
-            getattr(prop.owner.profile, "phone_number", "")
+            str(getattr(prop.owner.profile, "phone_number", "") or "")
             if hasattr(prop.owner, "profile")
             else ""
         ),

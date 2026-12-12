@@ -10,17 +10,29 @@ export function PolicyStatus() {
     fetchPolicyStatus().then(value => { if (current) { setStatus(value); setFailed(false); } }).catch(() => { if (current) setFailed(true); });
     return () => { current = false; };
   }, [revision]);
-  return <aside className="border rounded-xl p-4 m-4 space-y-2" aria-label="حالة تحليل المحادثات">
-    <h2 className="font-bold">حالة الخدمة</h2>
-    {failed && <p role="alert">تعذر التحقق من الحالة الحالية.</p>}
-    {status && <>
-      <p>الوضع: <bdi>{status.mode}</bdi> — النموذج: <bdi>{status.model}</bdi></p>
-      {!status.private_inputs_approved && <p>إرسال المحتوى الخاص للمزوّد غير مفعّل. لا يجري تحليل محادثات المستخدمين.</p>}
-      <p>طلبات اليوم: {status.daily_requests} / {status.daily_limit} — رسائل في الانتظار: {status.pending.count}</p>
-      <p>آخر تحليل ناجح: {status.last_success_at ? new Date(status.last_success_at).toLocaleString('ar-EG') : 'لا يوجد'}</p>
-      {status.last_failure_code && <p>آخر عطل: <bdi>{status.last_failure_code}</bdi></p>}
-      <p>مراجعات تجاوزت ٤٨ ساعة: {status.overdue_reviews}</p>
-    </>}
-    <button className="min-h-12 underline" onClick={() => setRevision(value => value + 1)}>تحديث الحالة</button>
+  const ok = status && status.private_inputs_approved && !status.last_failure_code;
+  return <aside className="ui-panel" aria-label="حالة تحليل المحادثات">
+    <div className="ui-panel-head">
+      <div><h2 className="ui-panel-title">حالة التحليل الآلي</h2>
+        {status && <p className="ui-panel-desc">الوضع: <bdi>{status.mode}</bdi> · النموذج: <bdi>{status.model}</bdi></p>}</div>
+      <div className="ui-actions">
+        {status && <span className={`ui-badge is-dot ${ok ? 'is-success' : 'is-warning'}`}>{ok ? 'يعمل' : 'يحتاج متابعة'}</span>}
+        <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setRevision(value => value + 1)}>تحديث الحالة</button>
+      </div>
+    </div>
+    <div className="ui-panel-body ui-grid" style={{ gap: '.75rem' }}>
+      {failed && <p role="alert" className="ui-notice is-error">تعذر التحقق من الحالة الحالية.</p>}
+      {!status && !failed && <p className="ui-help" role="status">جارٍ قراءة حالة الخدمة…</p>}
+      {status && <>
+        {!status.private_inputs_approved && <p className="ui-notice is-warning">إرسال المحتوى الخاص للمزوّد غير مفعّل. لا يجري تحليل محادثات المستخدمين.</p>}
+        <dl className="ui-facts">
+          <div><dt>طلبات اليوم</dt><dd>{status.daily_requests} / {status.daily_limit}</dd></div>
+          <div><dt>رسائل في الانتظار</dt><dd>{status.pending.count}</dd></div>
+          <div><dt>تجاوزت ٤٨ ساعة</dt><dd className={status.overdue_reviews ? 'ui-tone-error' : ''}>{status.overdue_reviews}</dd></div>
+          <div><dt>آخر تحليل ناجح</dt><dd style={{ fontSize: 13 }}>{status.last_success_at ? new Date(status.last_success_at).toLocaleString('ar-EG-u-nu-latn') : 'لا يوجد'}</dd></div>
+          {status.last_failure_code && <div><dt>آخر عطل</dt><dd dir="ltr" style={{ fontSize: 12.5 }}>{status.last_failure_code}</dd></div>}
+        </dl>
+      </>}
+    </div>
   </aside>;
 }

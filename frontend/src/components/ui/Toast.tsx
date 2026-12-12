@@ -14,64 +14,37 @@ interface ToastContextType {
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
+const ICONS = { success: CheckCircle2, error: AlertTriangle, info: Info } as const;
 
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
-    const id = Math.random().toString(36).substring(2, 9);
-    setToasts((prev) => [...prev, { id, message, type }]);
-
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4000);
+  const removeToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const removeToast = (id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
+    const id = Math.random().toString(36).substring(2, 9);
+    // Repeating the same message replaces it instead of stacking duplicates.
+    setToasts((prev) => [...prev.filter((t) => t.message !== message), { id, message, type }].slice(-3));
+    // Errors stay longer: they usually ask the reader to do something.
+    setTimeout(() => removeToast(id), type === 'error' ? 7000 : 4500);
+  }, [removeToast]);
 
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      {/* Toast Render Container */}
-      <div className="fixed bottom-5 left-5 z-50 flex flex-col gap-2.5 max-w-sm pointer-events-none">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`pointer-events-auto relative overflow-hidden flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl shadow-2xl border backdrop-blur-md  text-xs font-semibold transition-all ${
-              toast.type === 'success'
-                ? 'bg-emerald-950/95 text-emerald-100 border-emerald-600/50 '
-                : toast.type === 'error'
-                ? 'bg-rose-950/95 text-rose-100 border-rose-600/50 '
-                : 'bg-slate-950/95 text-slate-100 border-slate-700/50 '
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              {toast.type === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
-              {toast.type === 'error' && <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />}
-              {toast.type === 'info' && <Info className="w-4 h-4 text-cyan-400 shrink-0" />}
-              <span className="leading-snug">{toast.message}</span>
+      <div className="ui-toasts" dir="rtl" aria-live="polite" aria-relevant="additions">
+        {toasts.map((toast) => {
+          const Icon = ICONS[toast.type ?? 'success'];
+          return (
+            <div key={toast.id} role={toast.type === 'error' ? 'alert' : 'status'} className={`ui-toast is-${toast.type ?? 'success'}`}>
+              <Icon aria-hidden size={18} />
+              <p>{toast.message}</p>
+              <button type="button" onClick={() => removeToast(toast.id)} aria-label="إغلاق التنبيه"><X aria-hidden size={15} /></button>
             </div>
-            <button
-              onClick={() => removeToast(toast.id)}
-              className="p-1 hover:opacity-75 transition-opacity cursor-pointer shrink-0"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-
-            {/* Bottom animated progress bar */}
-            <div
-              className={`absolute bottom-0 left-0 right-0 h-0.5 animate-barGrow ${
-                toast.type === 'success'
-                  ? 'bg-emerald-400'
-                  : toast.type === 'error'
-                  ? 'bg-rose-400'
-                  : 'bg-cyan-400'
-              }`}
-            ></div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </ToastContext.Provider>
   );

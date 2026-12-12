@@ -27,12 +27,23 @@ export function PayoutApprovalForm({ approval, onSaved, onCancel }: { approval: 
       if (transmitted) setUncertain(true);
     } finally { setBusy(false); }
   }
-  return <form onSubmit={submit} className="space-y-3 rounded-xl border border-[var(--card-border)] p-4">
-    <h3 className="font-bold">{approval.kind === 'create' ? 'مراجعة اعتماد التحويل' : approval.kind === 'retry' ? 'اعتماد محاولة جديدة بعد فشل مؤكد' : 'اعتماد جديد للمحاولة التي لم تُرسل'}</h3>
-    <p>{approval.maskedBeneficiary}</p><p>{money({ amount_minor: Number(approval.details.amount_minor), currency: String(approval.details.currency), exponent: 2 })}</p>
-    <p>راجع المستفيد والمبلغ. الاعتماد يتيح إرسال هذه المحاولة، وتظهر نتيجة التحويل بعد تأكيد المزود.</p>
-    {challenge && <label className="block">رمز تطبيق التحقق<input className="block w-full rounded border p-2" required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={event => setCode(event.target.value)} disabled={busy} /></label>}
-    {error && <p role="alert">{error}</p>}
-    {uncertain ? <><p>النتيجة غير محسومة. حدّث السجل الأصلي قبل أي متابعة.</p><button type="button" disabled={busy} className="rounded border px-4 py-2" onClick={() => { setBusy(true); void onSaved(approval.payoutId).catch(failure => setError(failure instanceof Error ? failure.message : 'تعذّر تحديث السجل.')).finally(() => setBusy(false)); }}>استعلام عن الحالة الحالية</button></> : <div className="flex flex-wrap gap-3"><button className="rounded border px-4 py-2" disabled={busy}>{busy ? 'جارٍ التحقق…' : challenge ? 'تأكيد الاعتماد' : 'التحقق من هذه البيانات'}</button><button type="button" className="rounded border px-4 py-2" onClick={onCancel} disabled={busy}>إلغاء المراجعة</button></div>}
+  return <form onSubmit={submit} className="ui-panel" aria-label="اعتماد التحويل">
+    <div className="ui-panel-head is-divided"><div>
+      <h2 className="ui-panel-title">{approval.kind === 'create' ? 'مراجعة اعتماد التحويل' : approval.kind === 'retry' ? 'اعتماد محاولة جديدة بعد فشل مؤكد' : 'اعتماد جديد للمحاولة التي لم تُرسل'}</h2>
+      <p className="ui-panel-desc">راجع المستفيد والمبلغ. الاعتماد يتيح إرسال هذه المحاولة، وتظهر نتيجة التحويل بعد تأكيد المزود.</p>
+    </div></div>
+    <div className="ui-panel-body ui-grid" style={{ gap: '1rem' }}>
+      <dl className="ui-facts">
+        <div><dt>المستفيد</dt><dd>{approval.maskedBeneficiary}</dd></div>
+        <div><dt>المبلغ</dt><dd>{money({ amount_minor: Number(approval.details.amount_minor), currency: String(approval.details.currency), exponent: 2 })}</dd></div>
+      </dl>
+      {challenge && <label className="ui-field" style={{ maxWidth: '18rem' }}><span className="ui-label">رمز تطبيق التحقق</span><input className="ui-input" dir="ltr" required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={event => setCode(event.target.value)} disabled={busy} /></label>}
+      {error && <p role="alert" className="ui-notice is-error">{error}</p>}
+      {uncertain && <p className="ui-notice is-warning">النتيجة غير محسومة. حدّث السجل الأصلي قبل أي متابعة.</p>}
+    </div>
+    <div className="ui-panel-foot"><div className="ui-actions">
+      {uncertain ? <button type="button" disabled={busy} className="ui-btn ui-btn-primary" onClick={() => { setBusy(true); void onSaved(approval.payoutId).catch(failure => setError(failure instanceof Error ? failure.message : 'تعذّر تحديث السجل.')).finally(() => setBusy(false)); }}>استعلام عن الحالة الحالية</button>
+        : <><button className="ui-btn ui-btn-primary" disabled={busy}>{busy ? 'جارٍ التحقق…' : challenge ? 'تأكيد الاعتماد' : 'التحقق من هذه البيانات'}</button><button type="button" className="ui-btn ui-btn-ghost" onClick={onCancel} disabled={busy}>إلغاء المراجعة</button></>}
+    </div></div>
   </form>;
 }

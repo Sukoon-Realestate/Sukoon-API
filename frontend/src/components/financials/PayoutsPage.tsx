@@ -6,9 +6,21 @@ import { useAuth } from '../../context/AuthContext';
 import { canOpenAdminPath } from '../../lib/admin-access';
 import { fetchPayableQueue, fetchPayoutQueue, fetchPayoutReview, preparePayout, prepareReauthorization, reconcilePayout, payoutStatus, money, type PayableRow, type PayoutRow, type PayoutReview, type PayoutPage, type PayoutApproval } from '../../lib/api/payouts';
 import { PayoutApprovalForm } from './PayoutApprovalForm';
+import { ArrowRightLeft, HandCoins, Wallet } from 'lucide-react';
+import { Empty, Notice, Panel, SkeletonRows, StatusPill, formatDateTime } from '../admin/ui';
+
+function Pager({ page, total, disabled, onChange, label }: { page: number; total: number; disabled: boolean; onChange: (page: number) => void; label: string }) {
+  if (total <= 1) return null;
+  return <nav className="ui-pager" aria-label={label}>
+    <span>الصفحة <strong>{page}</strong> من <strong>{total}</strong></span>
+    <div className="ui-actions">
+      <button type="button" className="ui-btn ui-btn-sm" disabled={disabled || page <= 1} onClick={() => onChange(page - 1)}>السابق</button>
+      <button type="button" className="ui-btn ui-btn-sm" disabled={disabled || page >= total} onClick={() => onChange(page + 1)}>التالي</button>
+    </div>
+  </nav>;
+}
 
 const historyLabels: Record<string, string> = { approved: 'اعتُمد التحويل', submitted: 'أُرسلت المحاولة', held: 'تحتاج إلى متابعة', reauthorized: 'سُجل اعتماد جديد', retry_approved: 'اعتُمدت محاولة جديدة بعد فشل مؤكد', paid: 'تأكد التحويل' };
-const panel = 'space-y-3 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4';
 
 export default function PayoutsPage() {
   const { user } = useAuth();
@@ -49,32 +61,69 @@ function PayoutsWorkspace() {
     setReview(id ? await fetchPayoutReview(id) : null);
     setApproval(null);
   }
-  return <><Header title="مستحقات الملاك والتحويلات" /><main dir="rtl" className="mx-auto max-w-5xl space-y-5 p-4 sm:p-8">
-    {!canRead ? <p role="alert">هذه المتابعة تحتاج إلى صلاحية الصرف أو مطابقة العمليات.</p> : <>
-      <p>الاستحقاق، واعتماد الصرف، وتأكيد التحويل حالات منفصلة. الاستعلام يتابع المحاولة الأصلية دون إرسالها مجددًا.</p>
-      {error && <p role="alert">{error}</p>}
-      <button className="rounded border px-4 py-2" disabled={busy || !!approval} onClick={() => void perform(() => saved(review?.resource.id))}>تحديث السجلات</button>
+  const locked = busy || !!approval;
+  return <div className="admin-page">
+    <Header
+      title="مستحقات الملاك والتحويلات"
+      subtitle="الاستحقاق، واعتماد الصرف، وتأكيد التحويل حالات منفصلة. الاستعلام يتابع المحاولة الأصلية دون إرسالها مجددًا."
+      onRefresh={canRead ? () => { if (!locked) void perform(() => saved(review?.resource.id)); } : undefined}
+      refreshing={busy}
+    />
+    <div className="admin-page-body">
+    {!canRead ? <Notice tone="error" role="alert" title="لا تملك صلاحية هذه المتابعة">تحتاج إلى صلاحية الصرف أو مطابقة العمليات.</Notice> : <>
+      {error && <Notice tone="error" role="alert">{error}</Notice>}
       {approval && <PayoutApprovalForm key={approval.command.request_key} approval={approval} onSaved={saved} onCancel={() => setApproval(null)} />}
-      {review && <section className={panel} aria-label="مراجعة التحويل">
-        <h2 className="font-bold">متابعة المحاولة الأصلية</h2><p className="break-all">{review.resource.id}</p>
-        <p>{review.resource.masked_beneficiary} · {money(review.resource.amount)}</p>
-        <p>{payoutStatus[review.instruction_status] || 'حالة غير معروفة تحتاج إلى تحديث'}</p><p>{review.resource.reason}</p>
-        {review.provider_reference && <p className="break-all">مرجع المزود: {review.provider_reference}</p>}
-        <ol>{review.resource.history.map((event, index) => <li key={`${event.occurred_at}:${index}`}>{historyLabels[event.action] || 'تحديث الحالة'} — {new Date(event.occurred_at).toLocaleString('ar')}</li>)}</ol>
-        <details><summary>المحاولات السابقة والحالية</summary><ul>{review.attempts.map(attempt => <li key={attempt.id} className="break-all py-2">{attempt.current ? 'الحالية' : 'السابقة'}: {payoutStatus[attempt.status] || 'تحتاج إلى مراجعة'} — {attempt.provider_reference || 'لا يوجد مرجع مؤكد لدى المزود'} — {new Date(attempt.created_at).toLocaleString('ar')}</li>)}</ul></details>
-        <div className="flex flex-wrap gap-3">{review.allowed_actions.includes('reconcile') && <button className="rounded border px-4 py-2" disabled={busy || !!approval} onClick={() => void perform(async () => { await reconcilePayout(review.resource.id); await saved(review.resource.id); })}>استعلام عن نتيجة المحاولة</button>}
-        {review.can_reauthorize && <button className="rounded border px-4 py-2" disabled={busy || !fresh || !!approval || !review.allowed_actions.includes('reauthorize')} onClick={() => setApproval(prepareReauthorization(review))}>مراجعة اعتماد جديد للمحاولة غير المرسلة</button>}</div>
-        {review.can_retry && <button className="rounded border px-4 py-2" disabled={busy || !fresh || !!approval || !review.allowed_actions.includes('retry')} onClick={() => setApproval(prepareReauthorization(review, true))}>مراجعة محاولة جديدة بعد الفشل المؤكد</button>}
-        {review.reauthorize_reason && <p>{review.reauthorize_reason}</p>}
-      </section>}
-      <section className={panel}><h2 className="font-bold">سجل التحويلات</h2>
-        {!queue ? <p role="status">جارٍ تحميل السجل…</p> : !queue.count ? <p>لا توجد تحويلات مرتبطة بالمزود حتى الآن.</p> : queue.results.map(row => <article key={row.resource.id} className="flex flex-wrap items-center justify-between gap-3 border-b py-3"><div><p>{row.resource.masked_beneficiary} · {money(row.resource.amount)}</p><p>{payoutStatus[row.instruction_status] || 'بانتظار المراجعة'}</p></div><button className="rounded border px-4 py-2" disabled={busy || !!approval} onClick={() => void perform(async () => setReview(await fetchPayoutReview(row.resource.id)))}>فتح المحاولة</button></article>)}
-        {queue && <div className="flex flex-wrap items-center gap-3"><button disabled={page <= 1 || busy || !!approval} onClick={() => setPage(value => value - 1)}>السابق</button><span>{page} / {queue.total_pages}</span><button disabled={page >= queue.total_pages || busy || !!approval} onClick={() => setPage(value => value + 1)}>التالي</button></div>}
-      </section>
-      <section className={panel}><h2 className="font-bold">المستحقات التي لم تُرسل</h2>
-        {!payables ? <p role="status">جارٍ تحميل المستحقات…</p> : !payables.count ? <p>لا توجد مستحقات متاحة للمراجعة.</p> : payables.results.map(row => <article key={row.id} className="space-y-2 border-b py-3"><p>{row.masked_beneficiary} · {money(row.amount)}</p><p className="break-all">الفاتورة: {row.invoice_id}</p><p>{payoutStatus[row.status] || 'تحتاج إلى مراجعة'}</p>{row.blocking_reasons.map(reason => <p key={reason}>{reason}</p>)}{!row.provider_ready && <p>تحتاج قناة الصرف والمستفيد إلى تجهيز ومراجعة قبل الإرسال.</p>}{row.can_prepare && <button className="rounded border px-4 py-2 disabled:opacity-50" disabled={!row.can_execute || !fresh || busy || !!approval} onClick={() => void perform(async () => setApproval(await preparePayout(row)))}>مراجعة اعتماد الصرف</button>}</article>)}
-        {payables && <div className="flex flex-wrap items-center gap-3"><button disabled={payablePage <= 1 || busy || !!approval} onClick={() => setPayablePage(value => value - 1)}>السابق</button><span>{payablePage} / {payables.total_pages}</span><button disabled={payablePage >= payables.total_pages || busy || !!approval} onClick={() => setPayablePage(value => value + 1)}>التالي</button></div>}
-      </section>
+      {review && <Panel title="متابعة المحاولة الأصلية" icon={ArrowRightLeft} aria-label="مراجعة التحويل"
+        actions={<StatusPill value={payoutStatus[review.instruction_status] || 'حالة غير معروفة تحتاج إلى تحديث'} tone={review.instruction_status === 'paid' || review.instruction_status === 'confirmed' ? 'success' : review.instruction_status === 'failed' ? 'error' : 'warning'} />}
+        footer={<div className="ui-actions">
+          {review.allowed_actions.includes('reconcile') && <button type="button" className="ui-btn ui-btn-primary" disabled={locked} onClick={() => void perform(async () => { await reconcilePayout(review.resource.id); await saved(review.resource.id); })}>استعلام عن نتيجة المحاولة</button>}
+          {review.can_reauthorize && <button type="button" className="ui-btn" disabled={locked || !fresh || !review.allowed_actions.includes('reauthorize')} onClick={() => setApproval(prepareReauthorization(review))}>مراجعة اعتماد جديد للمحاولة غير المرسلة</button>}
+          {review.can_retry && <button type="button" className="ui-btn ui-btn-warning" disabled={locked || !fresh || !review.allowed_actions.includes('retry')} onClick={() => setApproval(prepareReauthorization(review, true))}>مراجعة محاولة جديدة بعد الفشل المؤكد</button>}
+          <button type="button" className="ui-btn ui-btn-ghost" disabled={locked} onClick={() => setReview(null)}>إغلاق</button>
+        </div>}>
+        <dl className="ui-kv">
+          <div><dt>المستفيد</dt><dd>{review.resource.masked_beneficiary}</dd></div>
+          <div><dt>المبلغ</dt><dd>{money(review.resource.amount)}</dd></div>
+          <div><dt>معرّف التحويل</dt><dd dir="ltr" style={{ fontSize: 12 }}>{review.resource.id}</dd></div>
+          {review.provider_reference && <div><dt>مرجع المزود</dt><dd dir="ltr" style={{ fontSize: 12 }}>{review.provider_reference}</dd></div>}
+          {review.resource.reason && <div><dt>السبب</dt><dd>{review.resource.reason}</dd></div>}
+        </dl>
+        {review.reauthorize_reason && <div style={{ marginTop: '.9rem' }}><Notice tone="info">{review.reauthorize_reason}</Notice></div>}
+        {review.resource.history.length > 0 && <ol className="ui-timeline" style={{ marginTop: '1.1rem' }}>{review.resource.history.map((event, index) => <li key={`${event.occurred_at}:${index}`}>
+          <div className="ui-timeline-title">{historyLabels[event.action] || 'تحديث الحالة'}</div>
+          <div className="ui-timeline-meta">{formatDateTime(event.occurred_at)}</div>
+        </li>)}</ol>}
+        {review.attempts.length > 0 && <details className="ui-details" style={{ marginTop: '1rem' }}><summary>المحاولات السابقة والحالية ({review.attempts.length})</summary><ul className="ui-list">{review.attempts.map(attempt => <li key={attempt.id} style={{ paddingInline: 0 }}>
+          <div className="ui-list-main"><span className="ui-list-title">{attempt.current ? 'المحاولة الحالية' : 'محاولة سابقة'} · {payoutStatus[attempt.status] || 'تحتاج إلى مراجعة'}</span>
+          <span className="ui-list-sub" dir="ltr" style={{ textAlign: 'right' }}>{attempt.provider_reference || 'لا يوجد مرجع مؤكد لدى المزود'} · {formatDateTime(attempt.created_at)}</span></div>
+        </li>)}</ul></details>}
+      </Panel>}
+      <div className="ui-grid-2">
+        <Panel title="سجل التحويلات" icon={Wallet} description="محاولات الصرف المرسلة إلى مزود الدفع." bodyClassName="none" clip
+          footer={queue ? <Pager label="صفحات التحويلات" page={page} total={queue.total_pages} disabled={locked} onChange={setPage} /> : undefined}>
+          {!queue ? <SkeletonRows rows={3} label="جارٍ تحميل السجل…" /> : !queue.count ? <Empty icon={Wallet} title="لا توجد تحويلات بعد" description="لا توجد تحويلات مرتبطة بالمزود حتى الآن." />
+            : <ul className="ui-list">{queue.results.map(row => <li key={row.resource.id}>
+              <div className="ui-list-main"><span className="ui-list-title">{money(row.resource.amount)}</span><span className="ui-list-sub">{row.resource.masked_beneficiary}</span></div>
+              <StatusPill value={payoutStatus[row.instruction_status] || 'بانتظار المراجعة'} tone={row.instruction_status === 'paid' || row.instruction_status === 'confirmed' ? 'success' : row.instruction_status === 'failed' ? 'error' : 'warning'} />
+              <button type="button" className="ui-btn ui-btn-sm" disabled={locked} onClick={() => void perform(async () => setReview(await fetchPayoutReview(row.resource.id)))}>فتح</button>
+            </li>)}</ul>}
+        </Panel>
+        <Panel title="مستحقات لم تُرسل" icon={HandCoins} description="أرصدة الملاك الجاهزة أو المنتظرة لشروط الاستحقاق." bodyClassName="none" clip
+          footer={payables ? <Pager label="صفحات المستحقات" page={payablePage} total={payables.total_pages} disabled={locked} onChange={setPayablePage} /> : undefined}>
+          {!payables ? <SkeletonRows rows={3} label="جارٍ تحميل المستحقات…" /> : !payables.count ? <Empty icon={HandCoins} title="لا توجد مستحقات" description="لا توجد مستحقات متاحة للمراجعة." />
+            : <ul className="ui-list">{payables.results.map(row => <li key={row.id} style={{ flexWrap: 'wrap' }}>
+              <div className="ui-list-main">
+                <span className="ui-list-title">{money(row.amount)} · {row.masked_beneficiary}</span>
+                <span className="ui-list-sub">الفاتورة <bdi dir="ltr">{row.invoice_id}</bdi></span>
+                {row.blocking_reasons.map(reason => <span key={reason} className="ui-list-sub ui-tone-warning">{reason}</span>)}
+                {!row.provider_ready && <span className="ui-list-sub ui-tone-warning">تحتاج قناة الصرف والمستفيد إلى تجهيز ومراجعة قبل الإرسال.</span>}
+              </div>
+              <StatusPill value={payoutStatus[row.status] || 'تحتاج إلى مراجعة'} tone={row.status === 'ready' ? 'success' : 'warning'} />
+              {row.can_prepare && <button type="button" className="ui-btn ui-btn-sm ui-btn-primary" disabled={!row.can_execute || !fresh || locked} onClick={() => void perform(async () => setApproval(await preparePayout(row)))}>مراجعة اعتماد الصرف</button>}
+            </li>)}</ul>}
+        </Panel>
+      </div>
     </>}
-  </main></>;
+    </div>
+  </div>;
 }

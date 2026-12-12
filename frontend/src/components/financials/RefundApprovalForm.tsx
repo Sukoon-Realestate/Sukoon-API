@@ -25,13 +25,24 @@ export function RefundApprovalForm({ value, onSaved, onCancel }: { value: Refund
       if (transmitted) setUnknown(true);
     } finally { setBusy(false); }
   }
-  return <form onSubmit={submit} className="space-y-3 rounded border p-4">
-    <h3 className="font-bold">{value.kind === 'retry' ? 'مراجعة محاولة جديدة بعد فشل مؤكد' : value.kind === 'reauthorize' ? 'اعتماد جديد لاسترداد لم يُرسل' : 'التحقق من إذن إرسال الاسترداد'}</h3>
-    {value.kind === 'retry' && <p className="break-all">المحاولة الفاشلة: {value.command.failed_instruction_id}. يُعاد التحقق من نتيجتها قبل اعتماد المحاولة الجديدة، ويظل تاريخها محفوظًا.</p>}
-    <p>{money(value.review.resource.amount)}</p><p className="break-all">الدفعة الأصلية: {value.review.resource.payment_attempt_id}</p>
-    <p>يُعاد المبلغ إلى وسيلة الدفع الأصلية بعد تأكيد المزود. لا تُنشأ دفعة تحصيل جديدة.</p>
-    {challenge && <label className="block">رمز تطبيق التحقق<input className="block w-full rounded border p-2" required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={event => setCode(event.target.value)} disabled={busy} /></label>}
-    {error && <p role="alert">{error}</p>}
-    {unknown ? <><p>النتيجة غير محسومة؛ تابع السجل الأصلي قبل إجراء آخر.</p><button type="button" disabled={busy} className="rounded border px-4 py-2" onClick={() => { setBusy(true); void onSaved().catch(failure => setError(failure instanceof Error ? failure.message : 'تعذّر التحديث.')).finally(() => setBusy(false)); }}>استعادة الحالة الحالية</button></> : <div className="flex flex-wrap gap-3"><button className="rounded border px-4 py-2" disabled={busy}>{busy ? 'جارٍ التحقق…' : challenge ? 'تأكيد الإذن' : 'التحقق من هذه البيانات'}</button><button type="button" className="rounded border px-4 py-2" disabled={busy} onClick={onCancel}>إلغاء المراجعة</button></div>}
+  return <form onSubmit={submit} className="ui-panel" aria-label="إذن الاسترداد">
+    <div className="ui-panel-head is-divided"><div>
+      <h2 className="ui-panel-title">{value.kind === 'retry' ? 'مراجعة محاولة جديدة بعد فشل مؤكد' : value.kind === 'reauthorize' ? 'اعتماد جديد لاسترداد لم يُرسل' : 'التحقق من إذن إرسال الاسترداد'}</h2>
+      <p className="ui-panel-desc">يُعاد المبلغ إلى وسيلة الدفع الأصلية بعد تأكيد المزود. لا تُنشأ دفعة تحصيل جديدة.</p>
+    </div></div>
+    <div className="ui-panel-body ui-grid" style={{ gap: '1rem' }}>
+      {value.kind === 'retry' && <p className="ui-notice is-warning">المحاولة الفاشلة: <bdi dir="ltr">{value.command.failed_instruction_id}</bdi>. يُعاد التحقق من نتيجتها قبل اعتماد المحاولة الجديدة، ويظل تاريخها محفوظًا.</p>}
+      <dl className="ui-facts">
+        <div><dt>المبلغ</dt><dd>{money(value.review.resource.amount)}</dd></div>
+        <div><dt>الدفعة الأصلية</dt><dd dir="ltr" style={{ fontSize: 12 }}>{value.review.resource.payment_attempt_id}</dd></div>
+      </dl>
+      {challenge && <label className="ui-field" style={{ maxWidth: '18rem' }}><span className="ui-label">رمز تطبيق التحقق</span><input className="ui-input" dir="ltr" required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={event => setCode(event.target.value)} disabled={busy} /></label>}
+      {error && <p role="alert" className="ui-notice is-error">{error}</p>}
+      {unknown && <p className="ui-notice is-warning">النتيجة غير محسومة؛ تابع السجل الأصلي قبل إجراء آخر.</p>}
+    </div>
+    <div className="ui-panel-foot"><div className="ui-actions">
+      {unknown ? <button type="button" disabled={busy} className="ui-btn ui-btn-primary" onClick={() => { setBusy(true); void onSaved().catch(failure => setError(failure instanceof Error ? failure.message : 'تعذّر التحديث.')).finally(() => setBusy(false)); }}>استعادة الحالة الحالية</button>
+        : <><button className="ui-btn ui-btn-primary" disabled={busy}>{busy ? 'جارٍ التحقق…' : challenge ? 'تأكيد الإذن' : 'التحقق من هذه البيانات'}</button><button type="button" className="ui-btn ui-btn-ghost" disabled={busy} onClick={onCancel}>إلغاء المراجعة</button></>}
+    </div></div>
   </form>;
 }

@@ -89,171 +89,84 @@ export default function FinancialTransactionsPage() {
     };
   }, [query.status, query.search, query.page, requestKey]);
 
+  const tabs: Array<[TransactionStatus, string]> = [['all', 'الكل'], ['paid', 'مدفوع'], ['pending', 'معلق'], ['refunded', 'مسترد']];
+  const tone: Record<string, string> = { 'مدفوع': 'is-success', 'معلق': 'is-warning', 'مسترد': 'is-error' };
+
   return (
-    <div className="flex-1 flex flex-col pb-12">
+    <div className="admin-page">
       <Header
         title="سجل المعاملات المالية"
-        subtitle="تتبع التحويلات الملاية، إيجارات المنصة ورسوم التوثيق والاسترداد"
+        subtitle="إيجارات المنصة، رسوم التوثيق، والاسترداد كما رُحّلت في السجل المالي."
       />
 
-      <div className="admin-page-body min-w-0 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        {/* Top Control Bar */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3 w-full md:w-auto">
-            <div className="relative flex-1 md:w-80">
-              <input
-                type="text"
-                placeholder="بحث برقم المعاملة..."
-                value={searchQuery}
-                aria-label="بحث برقم المعاملة"
-                onChange={(e) => filter(activeTab, e.target.value)}
-                className="w-full pl-4 pr-10 py-2 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 transition-all placeholder:text-[var(--text-subtle)] text-[var(--foreground)]"
-              />
-              <Search className="w-4 h-4 text-[var(--text-subtle)] absolute right-3.5 top-3" />
-            </div>
-
-          </div>
-
-          {/* Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto justify-end">
-            <button
-              type="button"
-              aria-pressed={activeTab === 'all'}
-              onClick={() => filter('all', searchQuery)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                activeTab === 'all'
-                  ? 'bg-teal-700 text-white'
-                  : 'bg-[var(--card-bg)] text-[var(--text-muted)] hover:bg-[var(--card-hover)] border border-[var(--card-border)]'
-              }`}
-            >
-              الكل
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeTab === 'paid'}
-              onClick={() => filter('paid', searchQuery)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                activeTab === 'paid'
-                  ? 'bg-teal-700 text-white'
-                  : 'bg-[var(--card-bg)] text-[var(--text-muted)] hover:bg-[var(--card-hover)] border border-[var(--card-border)]'
-              }`}
-            >
-              مدفوع
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeTab === 'pending'}
-              onClick={() => filter('pending', searchQuery)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                activeTab === 'pending'
-                  ? 'bg-teal-700 text-white'
-                  : 'bg-[var(--card-bg)] text-[var(--text-muted)] hover:bg-[var(--card-hover)] border border-[var(--card-border)]'
-              }`}
-            >
-              معلق
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeTab === 'refunded'}
-              onClick={() => filter('refunded', searchQuery)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                activeTab === 'refunded'
-                  ? 'bg-teal-700 text-white'
-                  : 'bg-[var(--card-bg)] text-[var(--text-muted)] hover:bg-[var(--card-hover)] border border-[var(--card-border)]'
-              }`}
-            >
-              مسترد
-            </button>
-          </div>
-        </div>
-
+      <div className="admin-page-body">
         {hasError && (
-          <div role="alert" className="rounded-xl border border-rose-300 p-4 text-sm text-[var(--foreground)]">
-            <p>تعذر تحميل المعاملات. أعد المحاولة لقراءة الصفحة الحالية.</p>
+          <div role="alert" className="ui-notice is-error">
+            <div><strong>تعذر تحميل المعاملات</strong><p>أعد المحاولة لقراءة الصفحة الحالية.</p></div>
             <button
               type="button"
               onClick={() => { requestVersion.current += 1; setRetry((value) => value + 1); }}
-              className="mt-2 rounded-lg border border-[var(--card-border)] px-3 py-2 font-bold focus-visible:outline-2 focus-visible:outline-teal-600"
+              className="ui-btn ui-btn-sm"
             >
               إعادة المحاولة
             </button>
           </div>
         )}
 
-        {/* Transactions Table Container */}
-        <div className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-[var(--shadow-card)] overflow-hidden">
+        <section className="ui-panel is-clip" aria-label="المعاملات">
+          <div className="ui-toolbar">
+            <div className="ui-segmented" role="group" aria-label="حالة المعاملة">
+              {tabs.map(([status, label]) => <button key={status} type="button" aria-pressed={activeTab === status} onClick={() => filter(status, searchQuery)}>{label}</button>)}
+            </div>
+            <label className="ui-search">
+              <Search aria-hidden size={16} />
+              <input
+                type="search"
+                placeholder="بحث برقم المعاملة…"
+                value={searchQuery}
+                aria-label="بحث برقم المعاملة"
+                onChange={(e) => filter(activeTab, e.target.value)}
+              />
+            </label>
+          </div>
+
           <div aria-busy={isLoading}>
-          <TableScroll>
-            <table className="w-full text-right border-collapse">
-              <thead>
-                <tr className="bg-[var(--table-header-bg)] border-b border-[var(--card-border)] text-[var(--text-muted)] text-xs font-bold">
-                  <th className="py-4 px-6">TXN ID</th>
-                  <th className="py-4 px-6">الوصف</th>
-                  <th className="py-4 px-6">المالك</th>
-                  <th className="py-4 px-6">المستأجر</th>
-                  <th className="py-4 px-6">المبلغ</th>
-                  <th className="py-4 px-6">الحالة</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--divider)] text-xs">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-[var(--text-subtle)] font-medium">
-                      جاري تحميل المعاملات...
-                    </td>
-                  </tr>
-                ) : hasError ? null : transactions.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-[var(--text-subtle)] font-medium">
-                      لا توجد معاملات مطابقة
-                    </td>
-                  </tr>
-                ) : (
-                  transactions.map((txn) => (
-                    <tr
-                      key={txn.id}
-                      className="hover:bg-[var(--table-row-hover)] transition-colors"
-                    >
-                      <td className="py-4 px-6 font-mono font-bold text-[var(--foreground)] dir-ltr text-right">
-                        {txn.id}
-                      </td>
-                      <td className="py-4 px-6 font-bold text-[var(--foreground)]">
-                        {txn.description}
-                      </td>
-                      <td className="py-4 px-6 text-[var(--text-muted)] font-medium">
-                        {txn.landlord}
-                      </td>
-                      <td className="py-4 px-6 text-[var(--foreground)] font-semibold">
-                        {txn.tenant}
-                      </td>
-                      <td
-                        className={`py-4 px-6 font-extrabold font-mono dir-ltr text-right text-sm ${
-                          txn.isPositive ? 'text-emerald-600' : 'text-rose-600'
-                        }`}
-                      >
-                        {txn.amount}
-                      </td>
-                      <td className="py-4 px-6 font-bold">
-                        {txn.status === 'مدفوع' && (
-                          <span className="text-emerald-600">مدفوع</span>
-                        )}
-                        {txn.status === 'معلق' && (
-                          <span className="text-amber-500">معلق</span>
-                        )}
-                        {txn.status === 'مسترد' && (
-                          <span className="text-rose-600">مسترد</span>
-                        )}
-                      </td>
+            {isLoading ? (
+              <div className="ui-loading" role="status"><span className="ui-spin" aria-hidden />جاري تحميل المعاملات…</div>
+            ) : hasError ? null : transactions.length === 0 ? (
+              <div className="ui-empty"><strong>لا توجد معاملات مطابقة</strong><p>غيّر الحالة أو رقم المعاملة.</p></div>
+            ) : (
+              <TableScroll label="جدول المعاملات">
+                <table className="ui-table">
+                  <thead>
+                    <tr>
+                      <th>رقم المعاملة</th>
+                      <th>الوصف</th>
+                      <th>المالك</th>
+                      <th>المستأجر</th>
+                      <th className="is-num">المبلغ</th>
+                      <th>الحالة</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </TableScroll>
+                  </thead>
+                  <tbody>
+                    {transactions.map((txn) => (
+                      <tr key={txn.id}>
+                        <td className="is-nowrap" dir="ltr" style={{ textAlign: 'right', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12.5 }}>{txn.id}</td>
+                        <td style={{ minWidth: '14rem', fontWeight: 600 }}>{txn.description}</td>
+                        <td className="is-muted">{txn.landlord}</td>
+                        <td>{txn.tenant}</td>
+                        <td className={`is-num is-nowrap ${txn.isPositive ? 'ui-tone-success' : 'ui-tone-error'}`} dir="ltr" style={{ fontWeight: 700 }}>{txn.amount}</td>
+                        <td><span className={`ui-badge is-dot ${tone[txn.status] ?? 'is-neutral'}`}>{txn.status}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableScroll>
+            )}
           </div>
           {currentPage && (
             <nav aria-label="صفحات المعاملات المالية">
-              <p role="status" aria-live="polite" className="px-4 pt-3 text-xs text-[var(--text-muted)]">
+              <p role="status" aria-live="polite" className="sr-only">
                 الصفحة {currentPage.page} من {currentPage.total_pages} — إجمالي المعاملات: {currentPage.count}
               </p>
               <Pagination
@@ -265,7 +178,7 @@ export default function FinancialTransactionsPage() {
               />
             </nav>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

@@ -4,8 +4,20 @@ import { Header } from '@/components/layout/Header';
 
 import { useEffect, useState } from 'react';
 import Link from '@/components/ui/AdminLink';
+import { Pagination } from '@/components/ui/Pagination';
+import { TableScroll } from '@/components/ui/TableScroll';
+import { ArrowUpRight, CheckCircle2, Clock3, Inbox, LifeBuoy, Timer } from 'lucide-react';
+import { Avatar, Empty, Notice, SkeletonRows, Stat, Stats, StatusPill, formatNumber } from '@/components/admin/ui';
 import { fetchSupportMetrics, fetchSupportTickets } from '../../lib/api/support';
 import { SupportMetrics, SupportTicket } from '../../lib/api/types';
+
+const PAGE_SIZE = 20;
+const TABS = [
+  ['all', 'كل التذاكر'],
+  ['high', 'تصعيد المشرفين'],
+  ['landlord', 'الملاك'],
+  ['tenant', 'الباحثون'],
+] as const;
 
 export default function SupportInbox() {
   const [tab, setTab] = useState('all');
@@ -20,23 +32,85 @@ export default function SupportInbox() {
   const busy = loadedKey !== queryKey;
   useEffect(() => {
     const controller = new AbortController();
-    void Promise.all([fetchSupportTickets({ tab, page, page_size: 20 }, controller.signal), fetchSupportMetrics(controller.signal)])
+    void Promise.all([fetchSupportTickets({ tab, page, page_size: PAGE_SIZE }, controller.signal), fetchSupportMetrics(controller.signal)])
       .then(([result, values]) => {
         if (controller.signal.aborted) return;
         setTickets(result.results); setCount(result.count); setMetrics(values); setError('');
-      }).catch(e => { if (!controller.signal.aborted) { setTickets([]); setMetrics(null); setError(e.message); } })
+      }).catch(e => { if (!controller.signal.aborted) { setTickets([]); setMetrics(null); setError(e.message || 'تعذر تحميل التذاكر.'); } })
       .finally(() => { if (!controller.signal.aborted) setLoadedKey(queryKey); });
     return () => controller.abort();
   }, [tab, page, refresh, queryKey]);
-  return <>
-    <Header title="تذاكر الدعم" />
-    <section dir="rtl" className="mx-auto w-full max-w-5xl space-y-5 p-4 sm:p-8">
-    <p>المحادثات المحفوظة وإسناد المسؤول ومتابعة التصعيد.</p>
-    <button className="border rounded px-4 py-2" disabled={busy} onClick={() => setRefresh(value => value + 1)}>تحديث القائمة</button>
-    {!busy && error && <p role="alert">{error}</p>}
-    {!busy && metrics && <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[['مفتوحة', metrics.openTickets], ['قيد المعالجة', metrics.inProgress], ['محلولة اليوم', metrics.solvedToday], ['متوسط مدة الحل المسجلة', metrics.avgResolutionTime]].map(([label, value]) => <div className="rounded border p-4" key={label}><dt>{label}</dt><dd className="text-xl font-bold">{value}</dd></div>)}</dl>}
-    <nav aria-label="تصفية التذاكر" className="flex flex-wrap gap-2">{[['all', 'كل التذاكر'], ['high', 'قائمة تصعيد المشرفين'], ['landlord', 'مساحة المالك'], ['tenant', 'مساحات الباحثين']].map(([value, label]) => <button className="rounded border px-4 py-2" aria-pressed={tab === value} key={value} onClick={() => { setTab(value); setPage(1); }}>{label}</button>)}</nav>
-    {busy ? <p role="status">جارٍ تحميل التذاكر…</p> : <section className="space-y-3">{tickets.length === 0 && !error && <p>لا توجد تذاكر ضمن هذا القسم.</p>}{tickets.map(ticket => <article key={ticket.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"><div><h2 className="font-bold">{ticket.subject}</h2><p>{ticket.user} · {ticket.status}</p><p>المسؤول: {ticket.assignedTo || 'لم تُسند بعد'}</p></div><Link className="underline" href={`/support/${encodeURIComponent(ticket.rawId || ticket.id)}`}>فتح التذكرة</Link></article>)}</section>}
-    <div className="flex gap-3"><button disabled={busy || page <= 1} onClick={() => setPage(value => value - 1)}>السابق</button><span>{page}</span><button disabled={busy || page * 20 >= count} onClick={() => setPage(value => value + 1)}>التالي</button></div>
-  </section></>;
+
+  const showMetric = (value: number | string | undefined) => busy && !metrics ? '…' : typeof value === 'number' ? formatNumber(value) : value || '—';
+
+  return <div className="admin-page">
+    <Header
+      title="تذاكر الدعم"
+      subtitle="المحادثات المحفوظة، إسناد المسؤول، ومتابعة التصعيد حتى الحل."
+      onRefresh={() => setRefresh(value => value + 1)}
+      refreshing={busy}
+    />
+    <div className="admin-page-body">
+      {!busy && error && <Notice tone="error" title="تعذر تحميل التذاكر" action={<button type="button" className="ui-btn ui-btn-sm" onClick={() => setRefresh(value => value + 1)}>إعادة المحاولة</button>}>{error}</Notice>}
+
+      <Stats label="مؤشرات الدعم">
+        <Stat icon={Inbox} label="مفتوحة" value={showMetric(metrics?.openTickets)} tone={metrics?.openTickets ? 'info' : undefined} hint="بانتظار أول رد أو إسناد" />
+        <Stat icon={Clock3} label="قيد المعالجة" value={showMetric(metrics?.inProgress)} tone={metrics?.inProgress ? 'warning' : undefined} />
+        <Stat icon={CheckCircle2} label="محلولة اليوم" value={showMetric(metrics?.solvedToday)} tone={metrics?.solvedToday ? 'success' : undefined} />
+        <Stat icon={Timer} label="متوسط مدة الحل" value={showMetric(metrics?.avgResolutionTime)} hint="حسب التذاكر المغلقة المسجلة" />
+      </Stats>
+
+      <section className="ui-panel is-clip" aria-label="قائمة التذاكر" aria-busy={busy}>
+        <div className="ui-toolbar">
+          <nav className="ui-segmented" aria-label="تصفية التذاكر">
+            {TABS.map(([value, label]) => <button type="button" aria-pressed={tab === value} key={value} disabled={busy && tab !== value}
+              onClick={() => { setTab(value); setPage(1); }}>{label}</button>)}
+          </nav>
+          {!busy && !error && <span className="admin-page-meta">{formatNumber(count)} تذكرة</span>}
+        </div>
+
+        {busy ? <SkeletonRows rows={6} label="جارٍ تحميل التذاكر…" />
+          : tickets.length === 0 ? (!error && <Empty icon={LifeBuoy} title="لا توجد تذاكر ضمن هذا القسم" description={tab === 'high' ? 'لا توجد تذاكر مصعّدة للمشرفين حاليًا.' : 'ستظهر التذاكر الجديدة هنا فور وصولها.'} />)
+          : <TableScroll label="جدول التذاكر">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>الموضوع</th>
+                  <th>صاحب الطلب</th>
+                  <th>الأولوية</th>
+                  <th>الحالة</th>
+                  <th>المسؤول</th>
+                  <th>آخر نشاط</th>
+                  <th className="is-actions"><span className="sr-only">فتح</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {tickets.map(ticket => {
+                  const href = `/support/${encodeURIComponent(ticket.rawId || ticket.id)}`;
+                  return <tr key={ticket.id}>
+                    <td style={{ minWidth: '16rem' }}>
+                      <Link href={href} className="ui-cell-title">{ticket.subject}</Link>
+                      <span className="ui-cell-sub" dir="ltr" style={{ textAlign: 'right' }}>#{ticket.id}</span>
+                    </td>
+                    <td>
+                      <div className="ui-cell-main">
+                        <Avatar name={ticket.user} size="sm" />
+                        <div><span className="ui-cell-title">{ticket.user}</span><span className="ui-cell-sub">{ticket.userType}</span></div>
+                      </div>
+                    </td>
+                    <td><StatusPill value={ticket.priority} /></td>
+                    <td><StatusPill value={ticket.status} /></td>
+                    <td className={ticket.assignedTo ? 'is-nowrap' : 'is-muted is-nowrap'}>{ticket.assignedTo || 'لم تُسند بعد'}</td>
+                    <td className="is-muted is-nowrap">{ticket.timeAgo}</td>
+                    <td className="is-actions"><div><Link className="ui-btn ui-btn-sm" href={href}>فتح التذكرة<ArrowUpRight aria-hidden size={15} style={{ transform: 'scaleX(-1)' }} /></Link></div></td>
+                  </tr>;
+                })}
+              </tbody>
+            </table>
+          </TableScroll>}
+
+        {!busy && <Pagination currentPage={page} totalItems={count} itemsPerPage={PAGE_SIZE} onPageChange={setPage} />}
+      </section>
+    </div>
+  </div>;
 }

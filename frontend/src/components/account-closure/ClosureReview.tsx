@@ -6,10 +6,11 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { apiClient } from '../../lib/api/client';
 import { Challenge, verifyReview } from '../../lib/api/security';
+import { UserRoundMinus, History, ShieldAlert } from 'lucide-react';
+import { Empty, Notice, Panel, SkeletonRows, StatusPill, formatDateTime } from '../admin/ui';
 import { canReviewClosure, ClosureDecision, ClosureRequest, closureChallenge, closureDecide, closureDetail, closureQueue, closureRecover } from '../../lib/api/account-closure';
 
 const labels: Record<string, string> = {in_review: 'قيد المراجعة', awaiting_settlement: 'بانتظار تسوية الموانع', withdrawn: 'سُحب الطلب', rejected: 'رُفض الطلب', completed: 'اكتمل الحذف', requested: 'تقديم الطلب'};
-const control = 'block w-full rounded-lg border p-3 disabled:opacity-50';
 
 function Decision({ id, onSaved }: { id: string; onSaved: () => void }) {
   const [item, setItem] = useState<ClosureRequest | null>(null);
@@ -67,25 +68,37 @@ function Decision({ id, onSaved }: { id: string; onSaved: () => void }) {
     } catch (e) {if (active.current) {setError(e instanceof Error ? e.message : 'تعذر تأكيد القرار.'); setChallenge(null); setCode('');}}
     finally {running.current = false; if (active.current) setBusy(false);}
   }
-  return <section className="min-w-0 space-y-4 rounded-xl border p-4">
-    {error && <p role="alert">{error}</p>}
-    <button type="button" className="rounded border px-4 py-2" disabled={busy} onClick={() => void load().catch(e => setError(e.message))}>تحديث الحالة</button>
-    {pending && <div role="status"><p>لم تتأكد نتيجة القرار السابق. استعلم قبل اتخاذ إجراء آخر.</p><button className="rounded border px-4 py-2" disabled={busy} onClick={() => void recover()}>استعادة نتيجة القرار</button></div>}
+  const statusTone = (status?: string) => status === 'completed' ? 'success' : status === 'rejected' ? 'error' : status === 'withdrawn' ? 'neutral' : 'warning';
+  return <Panel title={item?.account_name ?? 'طلب حذف الحساب'} icon={UserRoundMinus}
+    description={item?.reason || undefined}
+    actions={<div className="ui-actions">{item && <StatusPill value={labels[item.status]} tone={statusTone(item.status)} />}<button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" disabled={busy} onClick={() => void load().catch(e => setError(e.message))}>تحديث الحالة</button></div>}>
+    <div className="ui-grid" style={{ gap: '1.1rem' }}>
+    {error && <Notice tone="error" role="alert">{error}</Notice>}
+    {pending && <Notice tone="warning" role="status" action={<button type="button" className="ui-btn ui-btn-sm ui-btn-primary" disabled={busy} onClick={() => void recover()}>استعادة نتيجة القرار</button>}>لم تتأكد نتيجة القرار السابق. استعلم قبل اتخاذ إجراء آخر.</Notice>}
+    {!item && !error && <SkeletonRows rows={3} />}
     {item && <>
-      <h2 className="text-xl font-bold">{item.account_name}</h2><p>{labels[item.status]}</p><p>{item.reason}</p>
-      {item.erasure_pending && <p role="status">أُزيلت بيانات الملف. حذف ملفات الوسائط غير المرتبطة بسجلات مطلوبة ما زال قيد التنفيذ.</p>}
-      <h3 className="font-bold">الموانع الحالية</h3>
-      {item.blockers.length ? <ul className="space-y-2">{item.blockers.map(b => <li key={b.code}>{b.label} ({b.count})</li>)}</ul> : <p>لا توجد موانع حالية. يعيد الخادم الفحص عند حسم الطلب.</p>}
-      <p>إتمام الحذف يغلق الدخول ويحذف بيانات الملف غير اللازمة. تظل سجلات العقود والمال والتدقيق المطلوبة محفوظة بصلاحياتها.</p>
-      {item.active && <form onSubmit={submit} className="space-y-4">
-        <label className="block">القرار<select aria-label="القرار" className={control} disabled={busy || !!pending} value={body.decision} onChange={e => change({decision: e.target.value as ClosureDecision['decision']})}><option value="wait">انتظار تسوية الموانع</option><option value="reject">رفض بسبب</option><option value="complete" disabled={!!item.blockers.length}>إتمام الحذف</option></select></label>
-        <label className="block">السبب الظاهر للمستخدم<textarea className={control} disabled={busy || !!pending} required maxLength={2000} value={body.reason} onChange={e => change({reason: e.target.value})} /></label>
-        {challenge && <label className="block">رمز تطبيق التحقق<input className={control} autoComplete="one-time-code" inputMode="numeric" required minLength={6} maxLength={6} disabled={busy} value={code} onChange={e => setCode(e.target.value)} /></label>}
-        <button className="rounded border px-4 py-2 disabled:opacity-50" disabled={busy || !!pending || (body.decision === 'complete' && !!item.blockers.length)}>{busy ? 'جارٍ التحقق…' : challenge ? 'تأكيد القرار' : 'التحقق من القرار'}</button>
+      {item.erasure_pending && <Notice tone="info" role="status">أُزيلت بيانات الملف. حذف ملفات الوسائط غير المرتبطة بسجلات مطلوبة ما زال قيد التنفيذ.</Notice>}
+      <div className="ui-grid" style={{ gap: '.5rem' }}>
+        <h3 className="ui-label" style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}><ShieldAlert aria-hidden size={15} />الموانع الحالية</h3>
+        {item.blockers.length ? <ul className="ui-list" style={{ border: '1px solid var(--line)', borderRadius: 12 }}>{item.blockers.map(b => <li key={b.code}><span className="ui-list-main"><span className="ui-list-title">{b.label}</span></span><span className="ui-badge is-warning">{b.count}</span></li>)}</ul>
+          : <p className="ui-notice is-success">لا توجد موانع حالية. يعيد الخادم الفحص عند حسم الطلب.</p>}
+        <p className="ui-help">إتمام الحذف يغلق الدخول ويحذف بيانات الملف غير اللازمة. تظل سجلات العقود والمال والتدقيق المطلوبة محفوظة بصلاحياتها.</p>
+      </div>
+      {item.active && <form onSubmit={submit} className="ui-grid" style={{ gap: '.9rem', paddingTop: '1rem', borderTop: '1px solid var(--line)' }}>
+        <fieldset className="ui-options" disabled={busy || !!pending} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }} aria-label="القرار">
+          {([['wait', 'انتظار تسوية الموانع', 'يبقى الطلب مفتوحًا حتى تُحل الموانع.'], ['reject', 'رفض بسبب', 'يُغلق الطلب ويُبلَّغ المستخدم بالسبب.'], ['complete', 'إتمام الحذف', item.blockers.length ? 'غير متاح مع وجود موانع.' : 'إجراء نهائي لا يمكن التراجع عنه.']] as const).map(([value, label, hint]) =>
+            <label key={value} className="ui-option"><input type="radio" name="closure-decision" value={value} checked={body.decision === value} disabled={value === 'complete' && !!item.blockers.length} onChange={() => change({decision: value})} /><span><strong>{label}</strong><small>{hint}</small></span></label>)}
+        </fieldset>
+        <label className="ui-field"><span className="ui-label">السبب الظاهر للمستخدم</span><textarea className="ui-textarea" rows={3} disabled={busy || !!pending} required maxLength={2000} value={body.reason} onChange={e => change({reason: e.target.value})} /></label>
+        {challenge && <label className="ui-field" style={{ maxWidth: '18rem' }}><span className="ui-label">رمز تطبيق التحقق</span><input className="ui-input" dir="ltr" autoComplete="one-time-code" inputMode="numeric" required minLength={6} maxLength={6} disabled={busy} value={code} onChange={e => setCode(e.target.value)} /></label>}
+        <div className="ui-actions"><button className={`ui-btn ${body.decision === 'complete' ? 'ui-btn-danger-solid' : 'ui-btn-primary'}`} disabled={busy || !!pending || (body.decision === 'complete' && !!item.blockers.length)}>{busy ? 'جارٍ التحقق…' : challenge ? 'تأكيد القرار' : 'التحقق من القرار'}</button></div>
       </form>}
-      <details><summary>سجل الطلب</summary><ol className="space-y-3 py-3">{item.history.map(row => <li key={row.revision}><strong>{labels[row.action] || row.action}</strong><p>{row.reason}</p><time>{new Date(row.at).toLocaleString('ar-EG')}</time></li>)}</ol></details>
+      {item.history.length > 0 && <details className="ui-details"><summary style={{ gap: '.4rem' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}><History aria-hidden size={15} />سجل الطلب ({item.history.length})</span></summary>
+        <ol className="ui-timeline" style={{ paddingTop: '.5rem' }}>{item.history.map(row => <li key={row.revision}><div className="ui-timeline-title">{labels[row.action] || row.action}</div>{row.reason && <p style={{ fontSize: 13 }}>{row.reason}</p>}<time className="ui-timeline-meta">{formatDateTime(row.at)}</time></li>)}</ol>
+      </details>}
     </>}
-  </section>;
+    </div>
+  </Panel>;
 }
 
 function ClosureReviewContent() {
@@ -106,20 +119,31 @@ function ClosureReviewContent() {
     })().catch(e => {if (!controller.signal.aborted) {setRows([]); setError(e.message);}}).finally(() => {if (!controller.signal.aborted) setLoadedKey(queryKey);});
     return () => controller.abort();
   }, [page, history, revision, queryKey]);
-  return <>
-    <Header title="مراجعة حذف الحساب" />
-    <section dir="rtl" className="space-y-6 p-4 md:p-6">
-
-    <p>طلب واحد لكل حساب، بمراجعة مستقلة وفحص الالتزامات قبل القرار النهائي.</p>
-    <label className="flex gap-2"><input type="checkbox" checked={history} onChange={e => {setHistory(e.target.checked); setPage(1);}} />إظهار الطلبات السابقة</label>
-    {!busy && error && <p role="alert">{error}</p>}{busy && <p role="status">جارٍ التحميل…</p>}
-    <div className="grid gap-6 xl:grid-cols-2">
-      <div className="min-w-0 space-y-3">{!busy && !error && !rows.length && <p>لا توجد طلبات في هذه القائمة.</p>}{!busy && rows.map(row => <button key={row.id} className="w-full rounded-xl border p-4 text-start" onClick={() => {setSelected(row.id); const url = new URL(window.location.href); url.searchParams.set("request", row.id); window.history.replaceState(null, "", url);}}><strong>{row.account_name}</strong><p>{labels[row.status]}</p><p>{row.blockers.length} نوع من الموانع الحالية</p></button>)}
-        <div className="flex flex-wrap gap-3"><button disabled={busy || page <= 1} onClick={() => setPage(p => p - 1)}>السابق</button><span>{page} / {pages}</span><button disabled={busy || page >= pages} onClick={() => setPage(p => p + 1)}>التالي</button></div>
-      </div>
-      {selected && <Decision key={selected} id={selected} onSaved={() => setRevision(value => value + 1)} />}
+  return <div className="admin-page">
+    <Header title="مراجعة حذف الحساب" subtitle="طلب واحد لكل حساب، بمراجعة مستقلة وفحص الالتزامات قبل القرار النهائي."
+      onRefresh={() => setRevision(value => value + 1)} refreshing={busy} />
+    <div className="admin-page-body">
+    {!busy && error && <Notice tone="error" role="alert">{error}</Notice>}
+    <div className="ui-grid-side">
+      <Panel title="الطلبات" icon={UserRoundMinus} bodyClassName="none" clip
+        actions={<label className="ui-check" style={{ fontSize: 12.5 }}><input type="checkbox" checked={history} onChange={e => {setHistory(e.target.checked); setPage(1);}} />الطلبات السابقة</label>}
+        footer={pages > 1 ? <nav className="ui-pager" aria-label="صفحات الطلبات"><span>الصفحة <strong>{page}</strong> من <strong>{pages}</strong></span><div className="ui-actions">
+          <button type="button" className="ui-btn ui-btn-sm" disabled={busy || page <= 1} onClick={() => setPage(p => p - 1)}>السابق</button>
+          <button type="button" className="ui-btn ui-btn-sm" disabled={busy || page >= pages} onClick={() => setPage(p => p + 1)}>التالي</button>
+        </div></nav> : undefined}>
+        {busy ? <SkeletonRows rows={4} label="جارٍ التحميل…" /> : !error && !rows.length ? <Empty icon={UserRoundMinus} title="لا توجد طلبات" description={history ? 'لا توجد طلبات سابقة.' : 'لا توجد طلبات حذف بانتظار المراجعة.'} />
+          : <div className="ui-list" role="list">{rows.map(row => <div key={row.id} role="listitem" style={{ padding: 0 }}>
+            <button type="button" className="ui-select-row" aria-pressed={selected === row.id} onClick={() => {setSelected(row.id); const url = new URL(window.location.href); url.searchParams.set("request", row.id); window.history.replaceState(null, "", url);}}>
+              <span className="ui-list-title">{row.account_name}</span>
+              <span className="ui-list-sub">{labels[row.status]} · {row.blockers.length ? `${row.blockers.length} نوع من الموانع` : 'بلا موانع حالية'}</span>
+            </button>
+          </div>)}</div>}
+      </Panel>
+      {selected ? <Decision key={selected} id={selected} onSaved={() => setRevision(value => value + 1)} />
+        : <div className="ui-panel"><Empty icon={UserRoundMinus} title="اختر طلبًا" description="افتح طلبًا من القائمة لعرض الموانع وتسجيل القرار." /></div>}
     </div>
-  </section></>;
+    </div>
+  </div>;
 }
 
-export default function ClosureReview() { return <Suspense fallback={<p>جارٍ التحميل…</p>}><ClosureReviewContent /></Suspense>; }
+export default function ClosureReview() { return <Suspense fallback={<div className="admin-page"><div className="admin-state" role="status"><span className="ui-spin" aria-hidden />جارٍ التحميل…</div></div>}><ClosureReviewContent /></Suspense>; }

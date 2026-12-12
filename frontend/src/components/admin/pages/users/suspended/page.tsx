@@ -1,195 +1,141 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from '@/components/ui/AdminLink';
 import { Header } from '@/components/layout/Header';
 import { useToast } from '@/components/ui/Toast';
-import { User, Eye, UserCheck } from 'lucide-react';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { Eye, UserCheck, UserX, Ban, Users } from 'lucide-react';
 import { fetchUsers, unsuspendUser } from '@/lib/api/users';
 import { UserItem } from '@/lib/api/types';
+import { Avatar, Empty, Notice, SearchField, SkeletonRows, Stat, Stats, StatusPill, formatNumber } from '@/components/admin/ui';
+
+type Filter = 'all' | 'temp' | 'banned';
 
 export default function SuspendedUsersPage() {
-  const [activeTab, setActiveTab] = useState<'all' | 'temp' | 'banned'>('all');
+  const [activeTab, setActiveTab] = useState<Filter>('all');
+  const [search, setSearch] = useState('');
   const [users, setUsers] = useState<UserItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [loadedKey, setLoadedKey] = useState(-1);
+  const [refresh, setRefresh] = useState(0);
+  const [loadError, setLoadError] = useState('');
+  const [target, setTarget] = useState<UserItem | null>(null);
+  const isLoading = loadedKey !== refresh;
   const { showToast } = useToast();
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetchUsers({ status: 'suspended' }, controller.signal).then(result => {
-      if (!controller.signal.aborted) setUsers(result.results);
+    void fetchUsers({ status: 'suspended', page_size: 100 }, controller.signal).then(result => {
+      if (!controller.signal.aborted) { setUsers(result.results); setLoadError(''); }
     }).catch(() => {
-      if (!controller.signal.aborted) showToast('تعذر قراءة الحسابات الموقوفة. أعد تحميل الصفحة.', 'error');
-    }).finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
+      if (!controller.signal.aborted) setLoadError('تعذر قراءة الحسابات الموقوفة. أعد المحاولة.');
+    }).finally(() => { if (!controller.signal.aborted) setLoadedKey(refresh); });
     return () => controller.abort();
-  }, [showToast]);
-
-  const filteredUsers = users.filter((user) => {
-    if (activeTab === 'temp') return user.status === 'موقوف';
-    if (activeTab === 'banned') return user.status === 'محظور';
-    return true;
-  });
-
-  const handleUnsuspend = async (targetUser: UserItem) => {
-    try {
-      await unsuspendUser(targetUser.id);
-      setUsers((prev) => prev.filter((u) => u.id !== targetUser.id));
-      showToast(`تم رفع الإيقاف عن حساب ${targetUser.name} بنجاح`, 'success');
-    } catch {
-      showToast(`حدث خطأ أثناء رفع الإيقاف عن ${targetUser.name}`, 'error');
-    }
-  };
+  }, [refresh]);
 
   const tempCount = users.filter((u) => u.status === 'موقوف').length;
   const bannedCount = users.filter((u) => u.status === 'محظور').length;
 
+  const filteredUsers = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return users.filter((user) => {
+      if (activeTab === 'temp' && user.status !== 'موقوف') return false;
+      if (activeTab === 'banned' && user.status !== 'محظور') return false;
+      if (!query) return true;
+      return [user.name, user.email, user.phone].some(value => value?.toLowerCase().includes(query));
+    });
+  }, [users, activeTab, search]);
+
+  const handleUnsuspend = async () => {
+    if (!target) return;
+    const targetUser = target;
+    try {
+      await unsuspendUser(targetUser.id);
+      setUsers((prev) => prev.filter((u) => u.id !== targetUser.id));
+      showToast(`تم رفع الإيقاف عن حساب ${targetUser.name}`, 'success');
+    } catch {
+      showToast(`تعذر رفع الإيقاف عن ${targetUser.name}. لم يتغير شيء.`, 'error');
+    } finally {
+      setTarget(null);
+    }
+  };
+
+  const tabs: Array<{ id: Filter; label: string; count: number }> = [
+    { id: 'all', label: 'الكل', count: users.length },
+    { id: 'temp', label: 'موقوف مؤقتًا', count: tempCount },
+    { id: 'banned', label: 'محظور', count: bannedCount },
+  ];
+
   return (
-    <div className="flex-1 flex flex-col pb-12">
+    <div className="admin-page">
       <Header
-        title="المستخدمون الموقوفون والمحظورون"
-        subtitle="إدارة الحسابات المعلقة، قرارات الحظر وإعادة التفعيل"
+        title="الحسابات الموقوفة والمحظورة"
+        subtitle="راجع الحسابات المقيّدة وارفع الإيقاف المؤقت بعد التحقق من سببه."
+        onRefresh={() => setRefresh(value => value + 1)}
+        refreshing={isLoading}
       />
 
-      <div className="admin-page-body min-w-0 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        {/* Top Stat Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-3xl font-black text-amber-400 mb-1">
-              {tempCount}
+      <div className="admin-page-body">
+        {loadError && !isLoading && <Notice tone="error" action={<button type="button" className="ui-btn ui-btn-sm" onClick={() => setRefresh(value => value + 1)}>إعادة المحاولة</button>}>{loadError}</Notice>}
+
+        <Stats label="ملخص الحسابات المقيّدة">
+          <Stat icon={UserX} label="موقوف مؤقتًا" value={isLoading ? '…' : formatNumber(tempCount)} hint="يمكن رفع الإيقاف من هنا" tone={tempCount ? 'warning' : undefined} />
+          <Stat icon={Ban} label="محظور نهائيًا" value={isLoading ? '…' : formatNumber(bannedCount)} hint="لا يُرفع الحظر من هذه الشاشة" tone={bannedCount ? 'error' : undefined} />
+          <Stat icon={Users} label="إجمالي الحسابات المقيّدة" value={isLoading ? '…' : formatNumber(users.length)} />
+        </Stats>
+
+        <section className="ui-panel is-clip" aria-label="قائمة الحسابات المقيّدة">
+          <div className="ui-toolbar">
+            <div className="ui-segmented" role="group" aria-label="نوع التقييد">
+              {tabs.map(tab => <button key={tab.id} type="button" aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>
+                {tab.label}<span className="ui-count">{formatNumber(tab.count)}</span>
+              </button>)}
             </div>
-            <div className="text-xs font-semibold text-[var(--text-muted)]">
-              موقوف مؤقتاً
-            </div>
+            <SearchField value={search} onChange={setSearch} placeholder="ابحث بالاسم أو البريد…" label="بحث في الحسابات المقيّدة" />
           </div>
 
-          <div
-            className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center"
-            style={{ animationDelay: '80ms' }}
-          >
-            <div className="text-3xl font-black text-rose-400 mb-1">
-              {bannedCount}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-muted)]">
-              محظور نهائياً
-            </div>
-          </div>
-
-          <div
-            className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center"
-            style={{ animationDelay: '160ms' }}
-          >
-            <div className="text-3xl font-black text-blue-400 mb-1">
-              {users.length}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-muted)]">
-              إجمالي الحسابات المعلقة
-            </div>
-          </div>
-        </div>
-
-        {/* Suspended Users Section */}
-        <div
-          className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-[var(--shadow-card)] p-6 space-y-6"
-          style={{ animationDelay: '100ms' }}
-        >
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <h3 className="font-extrabold text-white text-base">
-              قائمة المستخدمين الموقوفين
-            </h3>
-
-            {/* Filter Pills */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setActiveTab('all')}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'all'
-                    ? 'bg-rose-600 text-white'
-                    : 'bg-[var(--card-hover)] text-[var(--text-muted)] hover:text-white'
-                }`}
-              >
-                الكل ({users.length})
-              </button>
-              <button
-                onClick={() => setActiveTab('temp')}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'temp'
-                    ? 'bg-amber-500 text-white'
-                    : 'bg-[var(--card-hover)] text-[var(--text-muted)] hover:text-white'
-                }`}
-              >
-                موقوف مؤقتاً ({tempCount})
-              </button>
-              <button
-                onClick={() => setActiveTab('banned')}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'banned'
-                    ? 'bg-rose-600 text-white'
-                    : 'bg-[var(--card-hover)] text-[var(--text-muted)] hover:text-white'
-                }`}
-              >
-                محظور ({bannedCount})
-              </button>
-            </div>
-          </div>
-
-          {/* User List Rows */}
-          <div className="divide-y divide-[var(--divider)]">
-            {isLoading ? (
-              <div className="py-8 text-center text-xs text-[var(--text-muted)]">
-                جاري تحميل المستخدمين الموقوفين...
-              </div>
-            ) : filteredUsers.length > 0 ? (
-              filteredUsers.map((user) => (
-                <div
-                  key={user.id}
-                  className="py-4 flex flex-col sm:flex-row items-center justify-between gap-4 hover:bg-[var(--card-hover)]/40 transition-colors px-2 rounded-xl"
-                >
-                  <div className="flex items-center gap-4 w-full sm:w-auto">
-                    <div className="w-10 h-10 rounded-full bg-rose-500/10 text-rose-400 flex items-center justify-center shrink-0 border border-rose-500/20">
-                      <User className="w-5 h-5" />
-                    </div>
-
-                    <div>
-                      <h4 className="font-bold text-white text-sm">
-                        {user.name}
-                      </h4>
-                      <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                        {user.email} • تاريخ التسجيل: {user.regDate}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/20">
-                      {user.status}
-                    </span>
-
-                    <button
-                      onClick={() => handleUnsuspend(user)}
-                      className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-                    >
-                      <UserCheck className="w-3.5 h-3.5" />
-                      <span>رفع الإيقاف</span>
-                    </button>
-
-                    <Link
-                      href={`/users/${user.id}`}
-                      className="inline-flex items-center gap-1 bg-[var(--card-hover)] hover:bg-slate-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-                    >
-                      <Eye className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                      <span>عرض</span>
-                    </Link>
-                  </div>
-                </div>
-              ))
+          {isLoading ? <SkeletonRows rows={4} />
+            : filteredUsers.length === 0 ? (
+              <Empty
+                icon={search || activeTab !== 'all' ? undefined : UserCheck}
+                title={search || activeTab !== 'all' ? 'لا توجد حسابات تطابق التصفية' : 'لا توجد حسابات مقيّدة'}
+                description={search || activeTab !== 'all' ? 'غيّر كلمة البحث أو اختر «الكل».' : 'كل الحسابات تعمل حاليًا بلا إيقاف أو حظر.'}
+                action={search || activeTab !== 'all' ? <button type="button" className="ui-btn ui-btn-sm" onClick={() => { setSearch(''); setActiveTab('all'); }}>إعادة ضبط التصفية</button> : undefined}
+              />
             ) : (
-              <div className="py-8 text-center text-xs text-[var(--text-muted)]">
-                لا يوجد مستخدمون موقوفون حالياً في النظام.
-              </div>
+              <ul className="ui-list" aria-label="الحسابات">
+                {filteredUsers.map((user) => (
+                  <li key={user.id}>
+                    <Avatar name={user.name} src={user.avatar} />
+                    <div className="ui-list-main">
+                      <Link href={`/users/${user.id}`} className="ui-list-title">{user.name}</Link>
+                      <span className="ui-list-sub"><span dir="ltr">{user.email}</span> · {user.type} · سُجّل {user.regDate}</span>
+                    </div>
+                    <StatusPill value={user.status} />
+                    <div className="ui-actions">
+                      {user.status === 'موقوف' && <button type="button" className="ui-btn ui-btn-sm ui-btn-soft" onClick={() => setTarget(user)}>
+                        <UserCheck aria-hidden size={15} />رفع الإيقاف
+                      </button>}
+                      <Link href={`/users/${user.id}`} className="ui-btn ui-btn-sm ui-btn-ghost"><Eye aria-hidden size={15} />الملف</Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
-        </div>
+        </section>
       </div>
+
+      {target && (
+        <ConfirmModal
+          isOpen
+          title={`رفع الإيقاف عن ${target.name}`}
+          description="سيستعيد المستخدم الدخول إلى حسابه فورًا. تأكد من معالجة سبب الإيقاف قبل المتابعة؛ يُسجَّل الإجراء في سجل التدقيق."
+          confirmLabel="رفع الإيقاف"
+          confirmVariant="success"
+          onConfirm={handleUnsuspend}
+          onCancel={() => setTarget(null)}
+        />
+      )}
     </div>
   );
 }

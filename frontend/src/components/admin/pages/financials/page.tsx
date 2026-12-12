@@ -1,167 +1,88 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from '@/components/ui/AdminLink';
 import { Header } from '@/components/layout/Header';
 import { BarChartComponent } from '@/components/ui/BarChartComponent';
+import { ArrowLeftRight, Banknote, HandCoins, Home, Landmark, Receipt, Undo2 } from 'lucide-react';
 import { fetchFinancialSummary } from '@/lib/api/financials';
 import { FinancialSummary } from '@/lib/api/types';
+import { Notice, Panel, Stat, Stats } from '@/components/admin/ui';
+
+const BREAKDOWN = [
+  { key: 'platformFees', label: 'عمولات مستحقة (مُرحّلة في السجل)', color: 'var(--accent)' },
+  { key: 'subscriptions', label: 'إيرادات الاشتراكات', color: 'var(--info)' },
+  { key: 'advertising', label: 'إيرادات الإعلانات', color: 'var(--warning)' },
+] as const;
 
 export default function FinancialDashboardPage() {
   const [data, setData] = useState<FinancialSummary | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
+  const [loadedKey, setLoadedKey] = useState(-1);
+  const [failed, setFailed] = useState(false);
+  const isLoading = loadedKey !== refresh;
 
   useEffect(() => {
-    async function loadSummary() {
-      try {
-        const res = await fetchFinancialSummary();
-        setData(res);
-      } catch (err) {
-        console.error('Failed to load financial summary:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    loadSummary();
-  }, []);
+    let current = true;
+    fetchFinancialSummary().then(res => { if (current) { setData(res); setFailed(false); } })
+      .catch(() => { if (current) setFailed(true); })
+      .finally(() => { if (current) setLoadedKey(refresh); });
+    return () => { current = false; };
+  }, [refresh]);
 
-  const chartData = data?.sixMonthTrend
-    ? data.sixMonthTrend.map((item, idx) => ({
-        day: idx + 1,
-        value: item.value,
-        isCurrent: item.isCurrent,
-      }))
-    : [];
-
-  const metrics = data?.metrics || {
-    avgRent: '–',
-    activeTransactions: '–',
-    platformFees: '–',
-    totalRevenueMonth: '–',
-  };
-
-  const revenueBreakdown = data?.revenueBreakdown || {
-    platformFees: { value: '–', percent: 0 },
-    subscriptions: { value: '–', percent: 0 },
-    advertising: { value: '–', percent: 0 },
-  };
+  const chartData = data?.sixMonthTrend?.map((item, idx) => ({ day: idx + 1, label: item.month || String(idx + 1), value: item.value, isCurrent: item.isCurrent })) ?? [];
+  const value = (text?: string) => text ?? (isLoading ? '…' : null);
+  const breakdown = data?.revenueBreakdown;
 
   return (
-    <div className="flex-1 flex flex-col pb-12">
+    <div className="admin-page">
       <Header
-        title="لوحة الإيرادات والمالية"
-        subtitle="متابعة الإيرادات الشهرية، رسوم المنصة والمعاملات المالية"
+        title="الإيرادات"
+        subtitle="الإيرادات المُرحّلة في السجل بالجنيه المصري، وتوزيعها على مصادرها خلال آخر ستة أشهر."
+        onRefresh={() => setRefresh(v => v + 1)}
+        refreshing={isLoading}
+        actions={<Link href="/financials/transactions" className="ui-btn"><ArrowLeftRight aria-hidden size={16} />سجل المعاملات</Link>}
       />
 
-      <div className="admin-page-body min-w-0 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        <p role="note">الإيرادات المثبتة في السجل بالجنيه المصري فقط، دون التزامات الإيجار والتأمين والعمولات غير المستحقة. تسوية مزود الدفع مستقلة.</p>
-        {/* Top 4 Stat Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-2xl font-black text-amber-500 mb-1 dir-ltr font-mono">
-              {isLoading ? '...' : metrics.avgRent}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-subtle)]">
-              متوسط الإيجار
-            </div>
-          </div>
+      <div className="admin-page-body">
+        {failed && !isLoading && <Notice tone="error" action={<button type="button" className="ui-btn ui-btn-sm" onClick={() => setRefresh(v => v + 1)}>إعادة المحاولة</button>}>تعذر تحميل الملخص المالي.</Notice>}
 
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-2xl font-black text-blue-600 mb-1 font-mono">
-              {isLoading ? '...' : metrics.activeTransactions}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-subtle)]">
-              معاملات نشطة
-            </div>
-          </div>
+        <Stats label="ملخص الشهر">
+          <Stat icon={Banknote} label="إجمالي الإيرادات هذا الشهر" value={value(data?.metrics.totalRevenueMonth)} tone="success" />
+          <Stat icon={Landmark} label="رسوم المنصة" value={value(data?.metrics.platformFees)} />
+          <Stat icon={Receipt} label="معاملات نشطة" value={value(data?.metrics.activeTransactions)} href="/financials/transactions" />
+          <Stat icon={Home} label="متوسط الإيجار" value={value(data?.metrics.avgRent)} />
+        </Stats>
 
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-2xl font-black text-teal-600 mb-1 dir-ltr font-mono">
-              {isLoading ? '...' : metrics.platformFees}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-subtle)]">
-              رسوم المنصة
-            </div>
-          </div>
+        <div className="ui-grid-main">
+          <BarChartComponent title="الإيرادات خلال آخر 6 أشهر" description="المبالغ المُرحّلة فقط، والشهر الحالي مميَّز." data={chartData} periodLabel="6 أشهر" />
 
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-2xl font-black text-emerald-600 mb-1 dir-ltr font-mono">
-              {isLoading ? '...' : metrics.totalRevenueMonth}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-subtle)]">
-              إجمالي الإيرادات هذا الشهر
-            </div>
+          <div className="ui-grid">
+            <Panel title="مصادر الإيرادات" description="نصيب كل مصدر من إيرادات الشهر.">
+              {breakdown ? <div className="ui-grid" style={{ gap: '1.1rem' }}>
+                <div className="ui-meter" aria-hidden style={{ height: '.65rem' }}>
+                  {BREAKDOWN.map(row => <span key={row.key} style={{ width: `${breakdown[row.key].percent}%`, background: row.color }} />)}
+                </div>
+                <dl className="ui-kv">
+                  {BREAKDOWN.map(row => <div key={row.key}>
+                    <dt style={{ display: 'inline-flex', alignItems: 'center', gap: '.5rem' }}><i aria-hidden style={{ width: '.6rem', height: '.6rem', borderRadius: 3, background: row.color }} />{row.label}</dt>
+                    <dd><span style={{ fontVariantNumeric: 'tabular-nums' }}>{breakdown[row.key].value}</span> <span className="ui-help">· {Math.round(breakdown[row.key].percent)}٪</span></dd>
+                  </div>)}
+                </dl>
+              </div> : isLoading ? <div className="ui-grid" style={{ gap: '.8rem' }}>{[80, 60, 70].map(w => <span key={w} className="ui-skeleton" style={{ width: `${w}%` }} />)}</div>
+                : <p className="ui-help">التوزيع غير متاح.</p>}
+            </Panel>
+
+            <Panel title="عمليات مالية" bodyClassName="none">
+              <nav className="ui-list" aria-label="عمليات مالية">
+                <Link href="/financials/payouts"><span className="ui-list-icon" aria-hidden><HandCoins size={18} /></span><span className="ui-list-main"><span className="ui-list-title">مستحقات الملاك والتحويلات</span><span className="ui-list-sub">اعتماد دفعات الملاك وتنفيذها</span></span></Link>
+                <Link href="/financials/refunds"><span className="ui-list-icon" aria-hidden><Undo2 size={18} /></span><span className="ui-list-main"><span className="ui-list-title">الاسترداد</span><span className="ui-list-sub">طلبات استرداد المستأجرين</span></span></Link>
+              </nav>
+            </Panel>
           </div>
         </div>
 
-        {/* Charts & Revenue Breakdown */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* 6 Months Revenue Bar Chart (7 cols) */}
-          <div className="lg:col-span-7">
-            <BarChartComponent
-              title="إيرادات آخر 6 أشهر"
-              data={chartData}
-              color="teal"
-              periodLabel="6 أشهر"
-            />
-          </div>
-
-          {/* Revenue Breakdown Card (5 cols) */}
-          <div className="lg:col-span-5 bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] shadow-[var(--shadow-card)] space-y-6">
-            <h3 className="font-extrabold text-[var(--foreground)] text-base border-b border-[var(--divider)] pb-3">
-              توزيع الإيرادات
-            </h3>
-
-            <div className="space-y-6">
-              {/* Row 1: Platform Fees */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-[var(--foreground)]">Earned commission (posted ledger)</span>
-                  <span className="text-[var(--text-muted)] font-mono">
-                    {revenueBreakdown.platformFees.value}
-                  </span>
-                </div>
-                <div className="h-3 w-full bg-[var(--badge-bg-muted)] rounded-full overflow-hidden p-0.5">
-                  <div
-                    className="h-full bg-teal-600 rounded-full transition-all duration-500"
-                    style={{ width: `${revenueBreakdown.platformFees.percent}%` }}
-                  ></div>
-                </div>
-              </div>
-
-              {/* Row 2: Managed Rentals */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-[var(--foreground)]">Subscription revenue</span>
-                  <span className="text-[var(--text-muted)] font-mono">
-                    {revenueBreakdown.subscriptions.value}
-                  </span>
-                </div>
-                <div className="h-3 w-full bg-[var(--badge-bg-muted)] rounded-full overflow-hidden p-0.5">
-                  <div
-                    className="h-full bg-blue-600 rounded-full transition-all duration-500"
-                    style={{ width: `${revenueBreakdown.subscriptions.percent}%` }}
-                  ></div>
-                </div>
-              </div>
-
-              {/* Row 3: KYC Fees */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-[var(--foreground)]">Advertising revenue</span>
-                  <span className="text-[var(--text-muted)] font-mono">
-                    {revenueBreakdown.advertising.value}
-                  </span>
-                </div>
-                <div className="h-3 w-full bg-[var(--badge-bg-muted)] rounded-full overflow-hidden p-0.5">
-                  <div
-                    className="h-full bg-amber-500 rounded-full transition-all duration-500"
-                    style={{ width: `${revenueBreakdown.advertising.percent}%` }}
-                  ></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <p className="ui-help">لا تشمل الأرقام التزامات الإيجار والتأمين والعمولات غير المستحقة. تسوية مزوّد الدفع تُدار بشكل مستقل.</p>
       </div>
     </div>
   );

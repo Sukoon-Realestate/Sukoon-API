@@ -7,6 +7,8 @@ import { canOpenAdminPath } from '../../lib/admin-access';
 import { money, type PayoutPage } from '../../lib/api/payouts';
 import { fetchRefunds, fetchRefund, prepareRefund, respondRefund, reconcileRefund, refundStatus, type RefundReview, type RefundApproval } from '../../lib/api/refunds';
 import { RefundApprovalForm } from './RefundApprovalForm';
+import { Undo2 } from 'lucide-react';
+import { Empty, Notice, Panel, SkeletonRows, StatusPill, formatDateTime } from '../admin/ui';
 
 const historyLabels: Record<string, string> = { requested: 'طُلب الاسترداد', approved: 'اعتُمد الطلب', rejected: 'رُفض الطلب', authorized: 'اعتُمد الإرسال', submitted: 'أُرسلت المحاولة', review: 'تحتاج إلى متابعة', reauthorized: 'سُجل اعتماد جديد للمحاولة غير المرسلة', succeeded: 'تأكد الاسترداد', failed: 'تأكد فشل المحاولة', retried: 'اعتُمدت محاولة جديدة بعد فشل مؤكد' };
 
@@ -46,34 +48,66 @@ function RefundsWorkspace() {
     if (!review) return;
     await respondRefund(review, action, crypto.randomUUID()); await reload(review.resource.id);
   }
-  return <><Header title="الاسترداد" /><main dir="rtl" className="mx-auto max-w-5xl space-y-5 p-4 sm:p-8">
-    {!canRead ? <p role="alert">تحتاج هذه المتابعة إلى صلاحية الاسترداد أو مطابقة العمليات.</p> : <>
-      <p>راجع طلب الاسترداد ثم إذن إرساله. النتيجة النهائية تأتي من تأكيد المزود للمحاولة الأصلية.</p>
-      {error && <p role="alert">{error}</p>}
-      <button className="rounded border px-4 py-2" disabled={busy || !!approval} onClick={() => void perform(() => reload(review?.resource.id))}>تحديث السجلات</button>
+  const locked = busy || !!approval;
+  const toneOfRefund = (status?: string | null) => status === 'succeeded' ? 'success' : status === 'failed' || status === 'rejected' ? 'error' : status === 'approved' ? 'info' : 'warning';
+  return <div className="admin-page">
+    <Header
+      title="الاسترداد"
+      subtitle="راجع طلب الاسترداد ثم إذن إرساله. النتيجة النهائية تأتي من تأكيد المزود للمحاولة الأصلية."
+      onRefresh={canRead ? () => { if (!locked) void perform(() => reload(review?.resource.id)); } : undefined}
+      refreshing={busy}
+    />
+    <div className="admin-page-body">
+    {!canRead ? <Notice tone="error" role="alert" title="لا تملك صلاحية هذه المتابعة">تحتاج إلى صلاحية الاسترداد أو مطابقة العمليات.</Notice> : <>
+      {error && <Notice tone="error" role="alert">{error}</Notice>}
       {approval && <RefundApprovalForm key={approval.command.request_key} value={approval} onSaved={() => reload(approval.review.resource.id)} onCancel={() => setApproval(null)} />}
-      {review && <section aria-label="مراجعة الاسترداد" className="space-y-3 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4">
-        <h2 className="font-bold">متابعة الاسترداد الأصلي</h2><p className="break-all">{review.resource.id}</p><p>{money(review.resource.amount)}</p>
-        <p>{refundStatus[review.resource.status] || 'حالة تحتاج إلى تحديث'}</p>{review.instruction_status && <p>{refundStatus[review.instruction_status] || 'حالة المحاولة تحتاج إلى مراجعة'}</p>}
-        <p>{review.resource.reason}</p><p className="break-all">الدفعة الأصلية: {review.resource.payment_attempt_id}</p>
-        {review.provider_reference && <p className="break-all">مرجع المزود: {review.provider_reference}</p>}
-        <ol>{review.resource.history.map((item, index) => <li key={`${item.occurred_at}:${index}`}>{historyLabels[item.action] || 'تحديث الحالة'} — {new Date(item.occurred_at).toLocaleString('ar')}</li>)}</ol>
-        {!!review.resource.attempts?.length && <section aria-label="محاولات الاسترداد"><h3 className="font-bold">محاولات الاسترداد</h3><ol className="space-y-2">{review.resource.attempts.map(item => <li className="break-all rounded border p-2" key={item.id}><p>{item.current ? 'المحاولة الحالية' : 'محاولة سابقة'}: {refundStatus[item.status] || 'تحتاج إلى مراجعة'}</p><p>{item.id}</p>{item.retry_of && <p>تعيد محاولة: {item.retry_of}</p>}<p>{new Date(item.resolved_at || item.submitted_at || item.created_at).toLocaleString('ar')}</p></li>)}</ol></section>}
-        {review.blocking_reasons.map(reason => <p key={reason}>{reason}</p>)}
-        <div className="flex flex-wrap gap-3">{(['approve', 'reject'] as const).filter(action => review.allowed_actions.includes(action)).map(action => <button className="rounded border px-4 py-2" key={action} disabled={busy || !fresh || !!approval} onClick={() => void perform(() => decision(action))}>{action === 'approve' ? 'اعتماد الطلب' : 'رفض الطلب'}</button>)}
-          {review.can_execute && <button className="rounded border px-4 py-2" disabled={busy || !fresh || !!approval || !review.allowed_actions.includes('execute')} onClick={() => setApproval(prepareRefund(review, 'execute'))}>مراجعة إذن الإرسال</button>}
-          {review.can_reauthorize && <button className="rounded border px-4 py-2" disabled={busy || !fresh || !!approval || !review.allowed_actions.includes('reauthorize')} onClick={() => setApproval(prepareRefund(review, 'reauthorize'))}>مراجعة اعتماد جديد للمحاولة غير المرسلة</button>}
-          {review.can_retry && <button className="rounded border px-4 py-2" disabled={busy || !fresh || !!approval || !review.allowed_actions.includes('retry')} onClick={() => setApproval(prepareRefund(review, 'retry'))}>مراجعة محاولة جديدة بعد الفشل المؤكد</button>}
-        </div>
-        {review.allowed_actions.includes('reconcile') && <form className="space-y-3" onSubmit={event => { event.preventDefault(); void perform(async () => { await reconcileRefund(review.resource.id, candidate || undefined); await reload(review.resource.id); }); }}>
-          {!review.provider_reference && <label className="block">مرجع محاولة الاسترداد لدى المزود، إن توفر<input className="block w-full rounded border p-2" inputMode="numeric" pattern="[0-9]{1,18}" value={candidate} onChange={event => setCandidate(event.target.value)} disabled={busy} /><span className="block">إدخال المرجع يستعلم عنه؛ لا يثبت النجاح قبل تطابق نتيجة المزود.</span></label>}
-          <button className="rounded border px-4 py-2" disabled={busy || !!approval}>استعلام عن نتيجة الاسترداد</button>
-        </form>}
-      </section>}
-      <section className="space-y-3 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4"><h2 className="font-bold">طلبات الاسترداد</h2>
-        {!rows ? <p role="status">جارٍ تحميل الطلبات…</p> : !rows.count ? <p>لا توجد طلبات استرداد.</p> : rows.results.map(row => <article key={row.resource.id} className="flex flex-wrap items-center justify-between gap-3 border-b py-3"><div><p>{money(row.resource.amount)}</p><p>{refundStatus[row.resource.status] || 'تحتاج إلى مراجعة'}</p></div><button className="rounded border px-4 py-2" disabled={busy || !!approval} onClick={() => void perform(async () => { setReview(await fetchRefund(row.resource.id)); setCandidate(''); })}>فتح الطلب</button></article>)}
-        {rows && <div className="flex flex-wrap gap-3"><button disabled={page <= 1 || busy || !!approval} onClick={() => setPage(value => value - 1)}>السابق</button><span>{page} / {rows.total_pages}</span><button disabled={page >= rows.total_pages || busy || !!approval} onClick={() => setPage(value => value + 1)}>التالي</button></div>}
-      </section>
+      <div className={review ? 'ui-grid-side' : 'ui-grid'}>
+        <Panel title="طلبات الاسترداد" icon={Undo2} bodyClassName="none" clip
+          footer={rows && rows.total_pages > 1 ? <nav className="ui-pager" aria-label="صفحات الاسترداد"><span>الصفحة <strong>{page}</strong> من <strong>{rows.total_pages}</strong></span><div className="ui-actions">
+            <button type="button" className="ui-btn ui-btn-sm" disabled={page <= 1 || locked} onClick={() => setPage(value => value - 1)}>السابق</button>
+            <button type="button" className="ui-btn ui-btn-sm" disabled={page >= rows.total_pages || locked} onClick={() => setPage(value => value + 1)}>التالي</button>
+          </div></nav> : undefined}>
+          {!rows ? <SkeletonRows rows={4} label="جارٍ تحميل الطلبات…" /> : !rows.count ? <Empty icon={Undo2} title="لا توجد طلبات استرداد" description="ستظهر طلبات المستأجرين هنا فور تقديمها." />
+            : <ul className="ui-list">{rows.results.map(row => <li key={row.resource.id} style={review?.resource.id === row.resource.id ? { background: 'var(--hover)' } : undefined}>
+              <div className="ui-list-main"><span className="ui-list-title">{money(row.resource.amount)}</span><span className="ui-list-sub">{row.resource.reason || 'بدون سبب مسجل'}</span></div>
+              <StatusPill value={refundStatus[row.resource.status] || 'تحتاج إلى مراجعة'} tone={toneOfRefund(row.resource.status)} />
+              <button type="button" className="ui-btn ui-btn-sm" disabled={locked} aria-pressed={review?.resource.id === row.resource.id} onClick={() => void perform(async () => { setReview(await fetchRefund(row.resource.id)); setCandidate(''); })}>فتح</button>
+            </li>)}</ul>}
+        </Panel>
+
+        {review && <Panel title="متابعة الاسترداد الأصلي" aria-label="مراجعة الاسترداد"
+          actions={<StatusPill value={refundStatus[review.resource.status] || 'حالة تحتاج إلى تحديث'} tone={toneOfRefund(review.resource.status)} />}
+          footer={<div className="ui-actions">
+            {(['approve', 'reject'] as const).filter(action => review.allowed_actions.includes(action)).map(action => <button type="button" key={action} className={`ui-btn ${action === 'approve' ? 'ui-btn-primary' : 'ui-btn-danger'}`} disabled={busy || !fresh || !!approval} onClick={() => void perform(() => decision(action))}>{action === 'approve' ? 'اعتماد الطلب' : 'رفض الطلب'}</button>)}
+            {review.can_execute && <button type="button" className="ui-btn ui-btn-primary" disabled={busy || !fresh || !!approval || !review.allowed_actions.includes('execute')} onClick={() => setApproval(prepareRefund(review, 'execute'))}>مراجعة إذن الإرسال</button>}
+            {review.can_reauthorize && <button type="button" className="ui-btn" disabled={busy || !fresh || !!approval || !review.allowed_actions.includes('reauthorize')} onClick={() => setApproval(prepareRefund(review, 'reauthorize'))}>مراجعة اعتماد جديد للمحاولة غير المرسلة</button>}
+            {review.can_retry && <button type="button" className="ui-btn ui-btn-warning" disabled={busy || !fresh || !!approval || !review.allowed_actions.includes('retry')} onClick={() => setApproval(prepareRefund(review, 'retry'))}>مراجعة محاولة جديدة بعد الفشل المؤكد</button>}
+          </div>}>
+          <div className="ui-grid" style={{ gap: '1rem' }}>
+            <dl className="ui-kv">
+              <div><dt>المبلغ</dt><dd>{money(review.resource.amount)}</dd></div>
+              {review.instruction_status && <div><dt>حالة المحاولة</dt><dd>{refundStatus[review.instruction_status] || 'حالة المحاولة تحتاج إلى مراجعة'}</dd></div>}
+              {review.resource.reason && <div><dt>السبب</dt><dd>{review.resource.reason}</dd></div>}
+              <div><dt>الدفعة الأصلية</dt><dd dir="ltr" style={{ fontSize: 12 }}>{review.resource.payment_attempt_id}</dd></div>
+              <div><dt>معرّف الطلب</dt><dd dir="ltr" style={{ fontSize: 12 }}>{review.resource.id}</dd></div>
+              {review.provider_reference && <div><dt>مرجع المزود</dt><dd dir="ltr" style={{ fontSize: 12 }}>{review.provider_reference}</dd></div>}
+            </dl>
+            {review.blocking_reasons.map(reason => <Notice key={reason} tone="warning">{reason}</Notice>)}
+            {review.resource.history.length > 0 && <ol className="ui-timeline">{review.resource.history.map((item, index) => <li key={`${item.occurred_at}:${index}`}>
+              <div className="ui-timeline-title">{historyLabels[item.action] || 'تحديث الحالة'}</div><div className="ui-timeline-meta">{formatDateTime(item.occurred_at)}</div>
+            </li>)}</ol>}
+            {!!review.resource.attempts?.length && <details className="ui-details" aria-label="محاولات الاسترداد"><summary>محاولات الاسترداد ({review.resource.attempts.length})</summary><ul className="ui-list">{review.resource.attempts.map(item => <li key={item.id} style={{ paddingInline: 0 }}>
+              <div className="ui-list-main"><span className="ui-list-title">{item.current ? 'المحاولة الحالية' : 'محاولة سابقة'} · {refundStatus[item.status] || 'تحتاج إلى مراجعة'}</span>
+              <span className="ui-list-sub"><bdi dir="ltr">{item.id}</bdi>{item.retry_of && <> · تعيد محاولة <bdi dir="ltr">{item.retry_of}</bdi></>} · {formatDateTime(item.resolved_at || item.submitted_at || item.created_at)}</span></div>
+            </li>)}</ul></details>}
+            {review.allowed_actions.includes('reconcile') && <form className="ui-grid" style={{ gap: '.75rem' }} onSubmit={event => { event.preventDefault(); void perform(async () => { await reconcileRefund(review.resource.id, candidate || undefined); await reload(review.resource.id); }); }}>
+              {!review.provider_reference && <label className="ui-field"><span className="ui-label">مرجع محاولة الاسترداد لدى المزود <small>(إن توفر)</small></span><input className="ui-input" dir="ltr" inputMode="numeric" pattern="[0-9]{1,18}" value={candidate} onChange={event => setCandidate(event.target.value)} disabled={busy} /><span className="ui-help">إدخال المرجع يستعلم عنه؛ لا يثبت النجاح قبل تطابق نتيجة المزود.</span></label>}
+              <div><button className="ui-btn" disabled={locked}>استعلام عن نتيجة الاسترداد</button></div>
+            </form>}
+          </div>
+        </Panel>}
+      </div>
     </>}
-  </main></>;
+    </div>
+  </div>;
 }

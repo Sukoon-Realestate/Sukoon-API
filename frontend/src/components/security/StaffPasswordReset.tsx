@@ -32,19 +32,23 @@ export default function StaffPasswordReset({ uid, token }: { uid: string; token:
       setError(failure instanceof Error ? failure.message : 'تعذّر تأكيد تغيير كلمة المرور.');
     } finally { setBusy(false); }
   }
-  return <main dir="rtl" className="m-auto w-full max-w-lg space-y-4 p-6">
-    <h1 className="text-2xl font-semibold">تعيين كلمة مرور حساب الموظف</h1>
-    {!isBackendEnabled() ? <p role="alert">ربط الخادم غير مفعّل في هذه النسخة. لا يمكن تأكيد تغيير كلمة المرور.</p>
-      : complete ? <p role="status">تم تعيين كلمة المرور وإبطال الجلسات السابقة. سجّل الدخول لإكمال توثيق الهوية وربط عامل التحقق إن لزم.</p>
-      : <form onSubmit={submit} className="space-y-4">
-        <p>هذا الرابط يغيّر كلمة المرور فقط. مراجعة هوية الموظف وربط TOTP واستعادته تبقى إجراءات مستقلة.</p>
-        <label className="block">كلمة المرور الجديدة<input type="password" dir="ltr" required autoComplete="new-password" disabled={busy} value={password} onChange={e => setPassword(e.target.value)} className="block w-full rounded border p-3" /></label>
-        <label className="block">تأكيد كلمة المرور<input type="password" dir="ltr" required autoComplete="new-password" disabled={busy} value={confirmation} onChange={e => setConfirmation(e.target.value)} className="block w-full rounded border p-3" /></label>
-        {error && <p role="alert">{error}</p>}
-        {unknown && <p>قد يكون التغيير حُفظ قبل انقطاع الاتصال. جرّب الدخول بكلمة المرور التي اخترتها؛ إذا تعذّر ذلك اطلب رابطًا جديدًا من شاشة الدخول.</p>}
-        <button disabled={busy} className="min-h-12 rounded border px-4 py-2">{busy ? 'جارٍ الحفظ…' : 'حفظ كلمة المرور'}</button>
-        <p>إذا انتهى الرابط أو استُخدم، اطلب رابطًا جديدًا من شاشة الدخول.</p>
+  return <main dir="rtl" className="admin-login-main" style={{ minHeight: '100dvh', background: 'var(--canvas)' }}>
+    <div className="admin-login-form ui-panel" style={{ display: 'grid', gap: '1.1rem', maxWidth: '28rem', padding: '2rem' }}>
+    <div>
+      <h1>تعيين كلمة مرور حساب الموظف</h1>
+      <p style={{ color: 'var(--muted)', marginTop: '.35rem', lineHeight: 1.8 }}>هذا الرابط يغيّر كلمة المرور فقط. مراجعة هوية الموظف وربط TOTP واستعادته تبقى إجراءات مستقلة.</p>
+    </div>
+    {!isBackendEnabled() ? <p role="alert" className="ui-notice is-warning">ربط الخادم غير مفعّل في هذه النسخة. لا يمكن تأكيد تغيير كلمة المرور.</p>
+      : complete ? <p role="status" className="ui-notice is-success">تم تعيين كلمة المرور وإبطال الجلسات السابقة. سجّل الدخول لإكمال توثيق الهوية وربط عامل التحقق إن لزم.</p>
+      : <form onSubmit={submit} style={{ display: 'grid', gap: '1rem' }}>
+        <label className="ui-field"><span className="ui-label">كلمة المرور الجديدة</span><input type="password" dir="ltr" required autoComplete="new-password" disabled={busy} value={password} onChange={e => setPassword(e.target.value)} className="ui-input" /></label>
+        <label className="ui-field"><span className="ui-label">تأكيد كلمة المرور</span><input type="password" dir="ltr" required autoComplete="new-password" disabled={busy} value={confirmation} onChange={e => setConfirmation(e.target.value)} className="ui-input" /></label>
+        {error && <p role="alert" className="ui-notice is-error">{error}</p>}
+        {unknown && <p className="ui-notice is-warning">قد يكون التغيير حُفظ قبل انقطاع الاتصال. جرّب الدخول بكلمة المرور التي اخترتها؛ إذا تعذّر ذلك اطلب رابطًا جديدًا من شاشة الدخول.</p>}
+        <button disabled={busy} className="ui-btn ui-btn-primary ui-btn-lg ui-btn-block">{busy ? 'جارٍ الحفظ…' : 'حفظ كلمة المرور'}</button>
+        <p className="ui-help">إذا انتهى الرابط أو استُخدم، اطلب رابطًا جديدًا من شاشة الدخول.</p>
       </form>}
-    <a className="inline-block min-h-12 py-3 underline" href={`${BASE_PATH}/login`}>العودة لتسجيل الدخول</a>
+    <a className="ui-btn ui-btn-text" style={{ justifySelf: 'start' }} href={`${BASE_PATH}/login`}>العودة لتسجيل الدخول</a>
+    </div>
   </main>;
 }

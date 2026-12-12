@@ -7,23 +7,31 @@ import { Header } from '@/components/layout/Header';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { useToast } from '@/components/ui/Toast';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
-import { Search, Filter, Eye, UserX, CheckCircle2 } from 'lucide-react';
+import { SkeletonLoader } from '@/components/ui/SkeletonLoader';
+import { Eye, UserX, UserCheck, Users } from 'lucide-react';
 import { fetchUsers, suspendUser, unsuspendUser } from '@/lib/api/users';
 import { UserItem } from '@/lib/api/types';
-import { LogoLoader } from '@/components/ui/LogoLoader';
+import { Avatar, Notice, SearchField, useDebouncedValue } from '@/components/admin/ui';
+
+const TABS = [
+  { id: 'all', label: 'كل الحسابات' },
+  { id: 'verified', label: 'موثقون' },
+  { id: 'pending', label: 'توثيق قيد المراجعة' },
+  { id: 'suspended', label: 'موقوفون' },
+] as const;
+const ROLES = [{ id: 'all', label: 'كل الأنواع' }, { id: 'مالك', label: 'ملاك' }, { id: 'مستأجر', label: 'مستأجرون' }] as const;
 
 export default function UserManagementPage() {
   const [activeTab, setActiveTab] = useState<'all' | 'verified' | 'pending' | 'suspended'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const searchQuery = useDebouncedValue(searchInput.trim(), 350);
   const [usersList, setUsersList] = useState<UserItem[]>([]);
   const [selectedUserToSuspend, setSelectedUserToSuspend] = useState<UserItem | null>(null);
-  const [showFilterDrawer, setShowFilterDrawer] = useState(false);
   const [roleFilter, setRoleFilter] = useState<'all' | 'مستأجر' | 'مالك'>('all');
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [itemsPerPage, setItemsPerPage] = useState(10);
   const [totalCount, setTotalCount] = useState(0);
   const [loadedKey, setLoadedKey] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -32,10 +40,14 @@ export default function UserManagementPage() {
   const isLoading = loadedKey !== queryKey;
   const { showToast } = useToast();
 
+  // A new search term starts from the first page (adjusted during render, not in an effect).
+  const [pageQuery, setPageQuery] = useState(searchQuery);
+  if (pageQuery !== searchQuery) { setPageQuery(searchQuery); setCurrentPage(1); }
+
   useEffect(() => {
     const controller = new AbortController();
     const params: import('@/lib/api/users').FetchUsersParams = { page: currentPage, page_size: itemsPerPage };
-    if (searchQuery.trim()) params.search = searchQuery.trim();
+    if (searchQuery) params.search = searchQuery;
     if (roleFilter !== 'all') params.role = roleFilter;
     if (activeTab === 'verified') params.kyc_status = 'verified';
     if (activeTab === 'pending') params.kyc_status = 'pending';
@@ -55,10 +67,10 @@ export default function UserManagementPage() {
       const isSuspended = selectedUserToSuspend.status === 'موقوف';
       if (isSuspended) {
         await unsuspendUser(selectedUserToSuspend.id);
-        showToast(`تم رفع الإيقاف عن حساب ${selectedUserToSuspend.name} بنجاح`, 'success');
+        showToast(`تم رفع الإيقاف عن حساب ${selectedUserToSuspend.name}`, 'success');
       } else {
         await suspendUser(selectedUserToSuspend.id);
-        showToast(`تم إيقاف حساب ${selectedUserToSuspend.name} بنجاح`, 'error');
+        showToast(`تم إيقاف حساب ${selectedUserToSuspend.name}`, 'success');
       }
       setRefresh(value => value + 1);
     } catch {
@@ -69,246 +81,119 @@ export default function UserManagementPage() {
   };
 
   const handleResetFilters = () => {
-    setSearchQuery('');
+    setSearchInput('');
     setRoleFilter('all');
     setActiveTab('all');
     setCurrentPage(1);
   };
+  const filtered = !!searchQuery || roleFilter !== 'all' || activeTab !== 'all';
 
   return (
-    <div className="flex-1 flex flex-col pb-12">
+    <div className="admin-page">
       <Header
-        title="إدارة المستخدمين"
-        subtitle="متابعة الحسابات، تفاصيل التوثيق، صلاحيات الوصول والإجراءات الإدارية"
+        title="جميع المستخدمين"
+        subtitle="حسابات الملاك والمستأجرين، حالة التوثيق، والإجراءات الإدارية على الحساب."
+        onRefresh={() => setRefresh(value => value + 1)}
+        refreshing={isLoading}
       />
 
-      <div className="admin-page-body min-w-0 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        <Breadcrumbs items={[{ label: 'الرئيسية', href: '/' }, { label: 'المستخدمون' }]} />
-        {loadError && !isLoading && <p role="alert">{loadError}<button className="min-h-12 underline px-3" onClick={() => setRefresh(value => value + 1)}>إعادة المحاولة</button></p>}
+      <div className="admin-page-body">
+        {loadError && !isLoading && <Notice tone="error" action={<button type="button" className="ui-btn ui-btn-sm" onClick={() => setRefresh(value => value + 1)}>إعادة المحاولة</button>}>{loadError}</Notice>}
 
-        {/* Search & Tabs Controls */}
-        {/* Search & Tabs Controls */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-          {/* Tab Navigation */}
-          <div className="flex items-center gap-1.5 p-1 bg-[var(--card-hover)] dark:bg-[var(--card-hover)] rounded-2xl border border-[var(--card-border)] dark:border-[var(--card-border)] self-start">
-            {[
-              { id: 'all', label: 'الكل' },
-              { id: 'verified', label: 'موثقون' },
-              { id: 'pending', label: 'قيد المراجعة' },
-              { id: 'suspended', label: 'موقوفون' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => {
-                  setActiveTab(tab.id as typeof activeTab);
-                  setCurrentPage(1);
-                }}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  activeTab === tab.id
-                    ? 'bg-teal-600 text-white shadow-sm'
-                    : 'text-[var(--text-muted)] hover:text-[var(--foreground)]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Search Input & Filter Toggle */}
-          <div className="flex items-center gap-3">
-            <div className="relative flex-1 sm:w-64">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-                placeholder="بحث بالاسم أو البريد..."
-                className="w-full pl-4 pr-10 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] rounded-xl text-xs text-[var(--foreground)] placeholder-[var(--text-subtle)] focus:outline-none focus:border-teal-500/50"
-              />
-              <Search className="w-4 h-4 text-[var(--text-subtle)] absolute right-3 top-3" />
+        <section className="ui-panel is-clip" aria-label="قائمة المستخدمين">
+          <div className="ui-toolbar">
+            <div className="ui-segmented" role="group" aria-label="حالة الحساب">
+              {TABS.map(tab => <button key={tab.id} type="button" aria-pressed={activeTab === tab.id}
+                onClick={() => { setActiveTab(tab.id); setCurrentPage(1); }}>{tab.label}</button>)}
             </div>
-
-            <button
-              onClick={() => setShowFilterDrawer(!showFilterDrawer)}
-              className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold ${
-                showFilterDrawer || roleFilter !== 'all'
-                  ? 'bg-teal-500/15 border-teal-500/30 text-teal-600 dark:text-teal-400'
-                  : 'bg-[var(--card-bg)] border-[var(--card-border)] text-[var(--text-muted)] hover:text-[var(--foreground)]'
-              }`}
-            >
-              <Filter className="w-4 h-4" />
-              <span>تصفية</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Filter Drawer */}
-        {showFilterDrawer && (
-          <div className="p-4 bg-[var(--card-hover)] border border-[var(--card-border)] rounded-2xl flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <span className="text-xs text-[var(--text-muted)] font-bold">نوع المستخدم:</span>
-              <div className="flex items-center gap-2">
-                {['all', 'مستأجر', 'مالك'].map((r) => (
-                  <button
-                    key={r}
-                    onClick={() => {
-                      setRoleFilter(r as typeof roleFilter);
-                      setCurrentPage(1);
-                    }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      roleFilter === r
-                        ? 'bg-teal-600 text-white shadow-xs'
-                        : 'bg-[var(--card-bg)] text-[var(--text-muted)] hover:text-[var(--foreground)] border border-[var(--card-border)]'
-                    }`}
-                  >
-                    {r === 'all' ? 'جميع الأدوار' : r}
-                  </button>
-                ))}
+            <div className="ui-actions">
+              <SearchField value={searchInput} onChange={setSearchInput} placeholder="ابحث بالاسم أو البريد أو الهاتف…" label="بحث في المستخدمين" />
+              <div className="ui-chips" role="group" aria-label="نوع الحساب">
+                {ROLES.map(role => <button key={role.id} type="button" className="ui-chip" aria-pressed={roleFilter === role.id}
+                  onClick={() => { setRoleFilter(role.id); setCurrentPage(1); }}>{role.label}</button>)}
               </div>
             </div>
-
-            <button
-              onClick={handleResetFilters}
-              className="text-xs text-[var(--text-muted)] hover:text-rose-500 font-bold transition-colors cursor-pointer"
-            >
-              إعادة تعيين
-            </button>
           </div>
-        )}
 
-        {/* Users Table Card */}
-        <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
-          {isLoading ? (
-            <div className="p-12 text-center text-[var(--text-muted)] text-xs font-bold space-y-3">
-              <LogoLoader showLabel label="جاري تحميل بيانات المستخدمين من الخادم..." />
-            </div>
-          ) : usersList.length === 0 ? (
-            <EmptyState
-              title="لا يوجد مستخدمون"
-              description="لم يتم العثور على أي مستخدمين يطابقون معايير البحث الحالية."
-              actionLabel="إعادة ضبط الفلاتر"
-              onAction={handleResetFilters}
-            />
-          ) : (
-            <TableScroll>
-              <table className="w-full text-right text-xs">
-                <thead className="bg-[var(--table-header-bg)] border-b border-[var(--card-border)] text-[var(--text-muted)] font-bold">
-                  <tr>
-                    <th className="py-3.5 px-4">المستخدم</th>
-                    <th className="py-3.5 px-4">النوع</th>
-                    <th className="py-3.5 px-4">حالة الحساب</th>
-                    <th className="py-3.5 px-4">حالة التوثيق (KYC)</th>
-                    <th className="py-3.5 px-4">تاريخ التسجيل</th>
-                    <th className="py-3.5 px-4">رقم الهاتف</th>
-                    <th className="py-3.5 px-4">الإجراءات</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--divider)] font-medium">
-                  {usersList.map((user) => (
-                    <tr
-                      key={user.id}
-                      className="hover:bg-[var(--table-row-hover)] transition-colors group"
-                    >
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center font-black text-teal-600 dark:text-teal-400 text-xs shrink-0">
-                            {user.name.charAt(0)}
-                          </div>
-                          <div>
-                            <Link
-                              href={`/users/${user.id}`}
-                              className="font-bold text-[var(--foreground)] hover:text-teal-600 dark:hover:text-teal-400 transition-colors"
-                            >
-                              {user.name}
-                            </Link>
-                            <div className="text-[11px] text-[var(--text-subtle)] font-mono">
-                              {user.email}
+          {isLoading ? <SkeletonLoader variant="table-row" count={6} />
+            : usersList.length === 0 ? (
+              <EmptyState
+                icon={<Users aria-hidden />}
+                title={filtered ? 'لا يوجد مستخدمون يطابقون التصفية' : 'لا توجد حسابات بعد'}
+                description={filtered ? 'جرّب كلمة بحث أخرى أو أعد ضبط التصفية.' : 'ستظهر الحسابات هنا فور تسجيلها.'}
+                actionLabel="إعادة ضبط التصفية"
+                onAction={filtered ? handleResetFilters : undefined}
+              />
+            ) : (
+              <TableScroll label="جدول المستخدمين">
+                <table className="ui-table">
+                  <thead>
+                    <tr>
+                      <th>المستخدم</th>
+                      <th>النوع</th>
+                      <th>حالة الحساب</th>
+                      <th>التوثيق</th>
+                      <th>التسجيل</th>
+                      <th>الهاتف</th>
+                      <th className="is-actions"><span className="sr-only">الإجراءات</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {usersList.map((user) => {
+                      const suspended = user.status === 'موقوف';
+                      return <tr key={user.id}>
+                        <td>
+                          <div className="ui-cell-main">
+                            <Avatar name={user.name} src={user.avatar} />
+                            <div>
+                              <Link href={`/users/${user.id}`} className="ui-cell-title">{user.name}</Link>
+                              <span className="ui-cell-sub" dir="ltr" style={{ textAlign: 'right' }}>{user.email}</span>
                             </div>
                           </div>
-                        </div>
-                      </td>
+                        </td>
+                        <td><StatusBadge type="userType" value={user.type} /></td>
+                        <td><StatusBadge status={user.status} /></td>
+                        <td><StatusBadge type="kycStatus" status={user.kycStatus} /></td>
+                        <td className="is-muted is-nowrap">{user.regDate}</td>
+                        <td className="is-muted is-nowrap" dir="ltr" style={{ textAlign: 'right' }}>{user.phone || '—'}</td>
+                        <td className="is-actions">
+                          <div>
+                            <Link href={`/users/${user.id}`} className="ui-btn ui-btn-sm"><Eye aria-hidden size={15} />عرض</Link>
+                            {user.status !== 'محظور' && <button type="button" onClick={() => setSelectedUserToSuspend(user)}
+                              className={`ui-btn ui-btn-sm ui-btn-icon ${suspended ? 'ui-btn-soft' : 'ui-btn-ghost'}`}
+                              title={suspended ? 'رفع الإيقاف' : 'إيقاف الحساب'} aria-label={`${suspended ? 'رفع الإيقاف عن' : 'إيقاف'} ${user.name}`}>
+                              {suspended ? <UserCheck aria-hidden size={16} /> : <UserX aria-hidden size={16} />}
+                            </button>}
+                          </div>
+                        </td>
+                      </tr>;
+                    })}
+                  </tbody>
+                </table>
+              </TableScroll>
+            )}
 
-                      <td className="py-3.5 px-4">
-                        <StatusBadge type="role" value={user.type} />
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <StatusBadge status={user.status} />
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <StatusBadge status={user.kycStatus} />
-                      </td>
-
-                      <td className="py-3.5 px-4 text-[var(--text-muted)] font-mono">
-                        {user.regDate}
-                      </td>
-
-                      <td className="py-3.5 px-4 text-[var(--text-muted)] font-mono dir-ltr text-right">
-                        {user.phone || '–'}
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5">
-                          <Link
-                            href={`/users/${user.id}`}
-                            className="p-1.5 text-[var(--text-muted)] hover:text-teal-600 hover:bg-[var(--card-hover)] rounded-lg transition-colors"
-                            title="عرض التفاصيل"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </Link>
-                          <button
-                            onClick={() => setSelectedUserToSuspend(user)}
-                            className={`p-1.5 rounded-lg transition-colors ${
-                              user.status === 'موقوف'
-                                ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
-                                : 'text-[var(--text-muted)] hover:text-rose-600 hover:bg-[var(--card-hover)]'
-                            }`}
-                            title={user.status === 'موقوف' ? 'إلغاء الإيقاف' : 'إيقاف الحساب'}
-                          >
-                            {user.status === 'موقوف' ? (
-                              <CheckCircle2 className="w-4 h-4" />
-                            ) : (
-                              <UserX className="w-4 h-4" />
-                            )}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
+          {!isLoading && (
+            <Pagination
+              currentPage={currentPage}
+              totalItems={totalCount}
+              itemsPerPage={itemsPerPage}
+              onPageChange={(p) => setCurrentPage(p)}
+              onItemsPerPageChange={(size) => { setItemsPerPage(size); setCurrentPage(1); }}
+            />
           )}
-
-          {/* Pagination */}
-          {!isLoading && totalCount > itemsPerPage && (
-            <div className="p-4 border-t border-[var(--card-border)] bg-[var(--table-header-bg)]">
-              <Pagination
-                currentPage={currentPage}
-                totalItems={totalCount}
-                pageSize={itemsPerPage}
-                onPageChange={(p) => setCurrentPage(p)}
-              />
-            </div>
-          )}
-        </div>
+        </section>
       </div>
 
-      {/* Confirmation Modal */}
       {selectedUserToSuspend && (
         <ConfirmModal
           isOpen={Boolean(selectedUserToSuspend)}
-          title={
-            selectedUserToSuspend.status === 'موقوف'
-              ? 'تأكيد تفعيل الحساب'
-              : 'تأكيد إيقاف الحساب'
-          }
-          description={`هل أنت متأكد من تغيير حالة حساب المستخدم "${selectedUserToSuspend.name}"؟`}
-          confirmLabel={selectedUserToSuspend.status === 'موقوف' ? 'تفعيل' : 'إيقاف'}
-          confirmVariant={selectedUserToSuspend.status === 'موقوف' ? 'primary' : 'danger'}
+          title={selectedUserToSuspend.status === 'موقوف' ? `رفع الإيقاف عن ${selectedUserToSuspend.name}` : `إيقاف حساب ${selectedUserToSuspend.name}`}
+          description={selectedUserToSuspend.status === 'موقوف'
+            ? 'سيستعيد المستخدم الدخول إلى حسابه واستخدام المنصة فور التأكيد.'
+            : 'لن يتمكن المستخدم من الدخول أو استخدام المنصة حتى يُرفع الإيقاف. يُسجَّل الإجراء في سجل التدقيق.'}
+          confirmLabel={selectedUserToSuspend.status === 'موقوف' ? 'رفع الإيقاف' : 'إيقاف الحساب'}
+          confirmVariant={selectedUserToSuspend.status === 'موقوف' ? 'success' : 'danger'}
           onConfirm={handleConfirmSuspend}
           onCancel={() => setSelectedUserToSuspend(null)}
         />

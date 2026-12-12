@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import PublicLink from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronDown, Search, X } from 'lucide-react';
+import { ChevronDown, ExternalLink, Search, X } from 'lucide-react';
 import Link from '@/components/ui/AdminLink';
 import logo from '@/assets/brand/logo.png';
 import { useAuth } from '@/context/AuthContext';
@@ -12,6 +12,11 @@ import { adminRelativePath } from '@/lib/basePath';
 import { activeAdminHref, adminNavigation } from '../../lib/admin-navigation';
 import { canOpenAdminPath } from '../../lib/admin-access';
 import { fetchAdminFollowups } from '../../lib/api/followups';
+import { BrandSignature } from './BrandSignature';
+import { roleLabel } from './ui';
+
+const COLLAPSE_KEY = 'sukoon_admin_nav_collapsed';
+const normalize = (value: string) => value.toLowerCase().normalize('NFKD').replace(/[ً-ٰٟ]/g, '').replace(/[أإآ]/g, 'ا').trim();
 
 export function SharedSidebar({ isMobileOpen = false, onCloseMobile, publicSiteHref }: {
   isMobileOpen?: boolean; onCloseMobile?: () => void; publicSiteHref?: string;
@@ -22,6 +27,13 @@ export function SharedSidebar({ isMobileOpen = false, onCloseMobile, publicSiteH
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [counts, setCounts] = useState<{ owner: string; values: Record<string, number> } | null>(null);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}');
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- restore the persisted preference after hydration
+      if (saved && typeof saved === 'object') setCollapsed(saved);
+    } catch { /* A malformed preference falls back to the defaults. */ }
+  }, []);
   useEffect(() => {
     if (!user || user.role === 'security_recovery_reviewer') return;
     const controller = new AbortController();
@@ -39,44 +51,75 @@ export function SharedSidebar({ isMobileOpen = false, onCloseMobile, publicSiteH
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = previous; };
   }, [isMobileOpen]);
+  // Opening a page reveals its group even if it was collapsed earlier.
+  const selectedGroup = adminNavigation.find(group => group.items.some(item => item.href === selected))?.id;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reveal the active destination after navigation
+    if (selectedGroup) setCollapsed(current => current[selectedGroup] ? { ...current, [selectedGroup]: false } : current);
+  }, [selectedGroup]);
+  const toggle = (id: string, open: boolean) => setCollapsed(current => {
+    const next = { ...current, [id]: open };
+    try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(next)); } catch { /* Preference storage is optional. */ }
+    return next;
+  });
+  const term = normalize(query);
   const groups = adminNavigation.map(group => ({ ...group, items: group.items.filter(item =>
-    canOpenAdminPath(user?.allowedPaths, item.href) && `${item.title} ${item.description}`.includes(query.trim())) })).filter(group => group.items.length);
-  const content = (mobile: boolean) => <div className="flex h-full min-w-0 flex-col">
-    <div className="flex items-center justify-between gap-3 p-4">
-      <Link href={user?.allowedPaths.includes('/') ? '/' : '/security'} onClick={onCloseMobile} className="flex min-w-0 items-center gap-3">
-        <Image src={logo} alt="" width={38} height={38} /><span><strong className="block text-xl">سكون</strong><span className="text-xs">مساحة الإدارة</span></span>
+    canOpenAdminPath(user?.allowedPaths, item.href) && normalize(`${item.title} ${item.description} ${group.title}`).includes(term)) })).filter(group => group.items.length);
+  const countFor = (href: string) => counts?.owner === user?.id ? counts?.values[`/admin${href}`] : undefined;
+  const home = user?.allowedPaths.includes('/') ? '/' : '/security';
+  const content = (mobile: boolean) => <div className="admin-rail">
+    <BrandSignature className="admin-rail-signature" />
+    <div className="admin-brand">
+      <Link href={home} onClick={onCloseMobile}>
+        <span className="admin-brand-mark"><Image src={logo} alt="" width={32} height={32} /></span>
+        <span><strong>سكون</strong><small>مساحة الإدارة</small></span>
       </Link>
-      {mobile && <button className="min-h-12 min-w-12" aria-label="إغلاق القائمة" onClick={onCloseMobile}><X className="mx-auto" /></button>}
+      {mobile && <button type="button" className="admin-rail-close" aria-label="إغلاق القائمة" onClick={onCloseMobile}><X aria-hidden size={20} /></button>}
     </div>
-    <label className="mx-3 flex items-center gap-2 rounded-lg border border-[var(--card-border)] px-3 py-2"><Search size={16} aria-hidden /><input className="min-w-0 w-full bg-transparent py-2 text-sm" aria-label="تصفية أقسام الإدارة" placeholder="تصفية القائمة…" value={query} onChange={event => setQuery(event.target.value)} /></label>
-    <nav aria-label="أقسام الإدارة" className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+    <label className="admin-rail-filter">
+      <span className="sr-only">تصفية أقسام الإدارة</span>
+      <Search aria-hidden size={15} />
+      <input type="search" placeholder="ابحث عن قسم…" value={query} onChange={event => setQuery(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Escape' && query) { event.stopPropagation(); setQuery(''); } }} />
+    </label>
+    <nav aria-label="أقسام الإدارة" className="admin-nav">
       {groups.map(group => {
-        const open = !!query.trim() || !(collapsed[group.id] ?? (group.id !== 'overview' && !group.items.some(item => item.href === selected)));
+        const containsSelected = group.items.some(item => item.href === selected);
+        const open = !!term || !(collapsed[group.id] ?? !(group.id === 'overview' || containsSelected));
         const panel = `nav-${mobile ? 'mobile' : 'desktop'}-${group.id}`;
-        return <section key={group.id}>
-          <button className="flex min-h-12 w-full items-center justify-between gap-2 px-2 text-sm font-semibold" aria-expanded={open} aria-controls={panel} onClick={() => setCollapsed(current => ({ ...current, [group.id]: open }))}>
-            {group.title}<ChevronDown size={16} className={open ? '' : '-rotate-90'} aria-hidden />
+        const waiting = group.items.reduce((total, item) => total + (countFor(item.href) ?? 0), 0);
+        return <section key={group.id} className="admin-nav-group">
+          <button type="button" className="admin-nav-heading" aria-expanded={open} aria-controls={panel}
+            onClick={() => toggle(group.id, open)}>
+            <span>{group.title}</span>
+            {!open && waiting > 0 && <span className="admin-nav-count admin-nav-heading-count" aria-label={`${waiting} بانتظار المتابعة`}>{waiting.toLocaleString('ar-EG-u-nu-latn')}</span>}
+            <ChevronDown aria-hidden size={14} />
           </button>
           <div id={panel} hidden={!open}>{group.items.map(item => {
             const Icon = item.icon;
-            const count = counts?.owner === user?.id ? counts?.values[`/admin${item.href}`] : undefined;
-            return <Link key={item.href} href={item.href} onClick={onCloseMobile} aria-current={selected === item.href ? 'page' : undefined}
-              className={`my-1 flex min-h-12 min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-[var(--card-hover)] ${selected === item.href ? 'bg-[var(--card-hover)] font-bold' : ''}`}>
-              <Icon size={18} className="shrink-0" aria-hidden /><span className="min-w-0 flex-1">{item.title}</span>{count !== undefined && <span>{count}</span>}
+            const count = countFor(item.href);
+            return <Link key={item.href} href={item.href} onClick={onCloseMobile} aria-current={selected === item.href ? 'page' : undefined} className="admin-nav-item">
+              <Icon aria-hidden size={18} strokeWidth={1.75} />
+              <span>{item.title}</span>
+              {count !== undefined && <span className={`admin-nav-count ${count === 0 ? 'is-zero' : ''}`} aria-label={`${count} بانتظار المتابعة`}>{count.toLocaleString('ar-EG-u-nu-latn')}</span>}
             </Link>;
           })}</div>
         </section>;
       })}
-      {!groups.length && <p className="p-3 text-sm">لا توجد أقسام متاحة بهذا الاسم.</p>}
+      {!groups.length && <p className="admin-nav-empty">لا توجد أقسام متاحة بهذا الاسم.</p>}
     </nav>
-    <div className="space-y-3 border-t border-[var(--card-border)] p-4 text-sm [overflow-wrap:anywhere]">
-      {publicSiteHref && <PublicLink href={publicSiteHref}>زيارة موقع سكون</PublicLink>}
-      <p>{user?.name}</p><p className="text-xs">{user?.role}</p>
+    <div className="admin-rail-footer">
+      {publicSiteHref && <PublicLink href={publicSiteHref} className="admin-rail-link">زيارة موقع سكون<ExternalLink aria-hidden size={14} /></PublicLink>}
+      {user && <div className="admin-rail-user">
+        <span className="ui-avatar is-hero">{(Array.from(user.name.trim())[0] || 'س').toUpperCase()}</span>
+        <span><strong>{user.name}</strong><small>{roleLabel(user.role)}</small></span>
+      </div>}
     </div>
   </div>;
   return <>
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-e border-[var(--card-border)] bg-[var(--card-bg)] lg:block">{content(false)}</aside>
-    <dialog ref={drawer} aria-label="قائمة الإدارة" className="fixed inset-0 m-0 h-dvh max-h-none w-80 max-w-[90vw] border-0 bg-[var(--card-bg)] text-[var(--foreground)] backdrop:bg-black/50"
-      onCancel={onCloseMobile} onClick={event => { if (event.target === event.currentTarget) onCloseMobile?.(); }}>{content(true)}</dialog>
+    <aside className="admin-sidebar" aria-label="القائمة الجانبية">{content(false)}</aside>
+    <dialog ref={drawer} aria-label="قائمة الإدارة" className="admin-drawer"
+      onCancel={onCloseMobile} onClick={event => { if (event.target === event.currentTarget) onCloseMobile?.(); }}>{isMobileOpen && content(true)}</dialog>
   </>;
 }
+

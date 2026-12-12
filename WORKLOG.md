@@ -1775,3 +1775,85 @@ Sprint 3 final regression work: all 497 original records reconciled, including 4
 - **Tests:** New translation and locale tests pass; frontend node tests 88/88, `tsc` and lint clean. Full MVP baseline: 5723 passed, 21 failed; the same 21 fail on the unchanged code (social-auth provider ImportError, frozen sprint07/08 transport contracts, rental device QA fixture, password-change email), so none are caused by this change. Restoration baseline not run.
 - **Follow-up:** The Arabic wording was machine-authored and should get a native-speaker review. The prebuilt tour viewer bundle (`backend/tour_viewer/`) is built outside this repo and was not reviewed.
 - **Files:** backend/core_apps/common/{error_translations.py, test_error_translations.py, translation.py, translation_catalog.py, locale_middleware.py, renderers.py, test_mobile_locale.py}, backend/core_apps/templates/password_reset_confirm.html, frontend/src/lib/api/{client,analytics,auditLogs,dashboard,followups,properties,reports,system,systemHealth}.ts, frontend/src/components/admin/pages/{kyc/review,roles,moderation,users/reports,financials/transactions}/page.tsx, frontend/tests/{analytics,live-authority,system-health}.test.cjs, WORKLOG.md
+
+## 2026-12-11
+
+### Fixed property review detail phone serialization
+- **What:** Converted the owner's phone number to text in the admin property detail response so properties with populated phone numbers can render as JSON.
+- **Why:** The live property review page showed a server error and stayed on the loading message when opening a submission. Passing a PhoneNumber object to the API JSON encoder reproduced a TypeError.
+- **Details:** Preserved empty phone values as an empty string. Added full HTTP response regression coverage for blank and populated phone numbers, including the property identity, review version, and available actions. Verified the live API is still running revision 670ae819; this local fix has not been deployed.
+- **Validation:** Property review version suite: 18 passed, 2 PostgreSQL concurrency tests skipped on SQLite (`--nomigrations`); diff whitespace check passed.
+- **Files:** backend/core_apps/admin_api/services/property_service_parts/get_admin_property_detail.py, backend/core_apps/properties/tests/test_review_versions.py, WORKLOG.md.
+
+### Redesigned the property review workspace
+- **What:** Rebuilt طلبات مراجعة العقارات with a responsive request queue, a property photo gallery, grouped listing and owner details, explicit decision choices, and a decision history timeline using the existing cream and green theme.
+- **Why:** The original page presented the queue, evidence, and review actions as unstructured controls with unclear loading and failure states.
+- **Details:** Added first-request selection while preserving direct property links, request counts and pagination, accessible radio choices, a jump link to the decision form, Arabic labels for full submission data, and distinct loading, empty, retry, and recovery states. Refreshing disables decisions until a current property version loads successfully. Preserved version-bound commands and pending receipt recovery. No deployment was performed.
+- **Validation:** All 93 frontend tests passed, including five added property review flow tests. TypeScript and targeted ESLint checks passed; desktop and 390px mobile static previews were visually checked in Chrome. Preview used synthetic data and existing sample listing images; it does not simulate live interaction.
+- **Files:** frontend/src/components/properties/PropertyReview.tsx, frontend/tests/review-loading.test.cjs, WORKLOG.md. Local static preview: output/property-review-redesign/preview.html.
+
+### Verified the local dashboard server for inspection
+- **What:** Confirmed the existing merged dashboard development server at http://localhost:3044 and provided the property review URL for inspection.
+- **Why:** The user requested a running local dashboard to inspect the redesign.
+- **Details:** Reused the existing Next.js process instead of stopping it or starting a duplicate. Both /admin/properties/review and /admin/login returned HTTP 200. The server renders the explicit demo mode banner.
+- **Files:** WORKLOG.md; no application configuration changed.
+
+## 2026-12-12
+
+### Redesigned the admin dashboard on the design map
+- **What:** Rebuilt every admin dashboard screen on the `sokoun/design-map.html` tokens, fonts and component styles, and added the missing workflow features. The public landing page was not touched.
+- **Why:** The user reported low-contrast and unstyled admin screens: invisible names and amber badges on suspended users, and an almost unstyled support inbox. They asked for every screen to be rethought and redesigned using the design-map colours, fonts and styles.
+- **Details:**
+  - **Design system:** one admin stylesheet (`admin.css`) carries the design-map light and dark tokens (canvas, surface, raised, text, muted, line, accent, chip, action, and the success/warning/error/info tones with their backgrounds). Readex Pro is used for headings and IBM Plex Sans Arabic for body text. Radii follow the map (999 chips, 12 controls, 14 cards, 20 dialogs).
+  - **Shared kit:** a new kit (`components/admin/ui.tsx`) provides Panel, Stats/Stat, Notice, Empty, StatusPill, SearchField, SkeletonRows, Avatar, FormDialog and number/date helpers. The sidebar, header and breadcrumbs (no duplicate last crumb), command menu, login, charts, pagination, confirm modal and toasts were restyled.
+  - **Screens redesigned:**
+    - Overview, executive report and analytics
+    - Properties: list, detail and review queue
+    - Tours review
+    - Users: list, detail, suspended and reports
+    - KYC: queue and review
+    - Support: inbox and ticket detail (chat thread, reply composer, facts sidebar, notes and actions, timeline)
+    - Moderation, reports overview, chat-policy review and account closure
+    - Finance: revenue, transactions, payouts and refunds
+    - Push campaigns, with a live phone preview
+    - Content settings
+    - System health and the activity log
+    - Roles matrix
+    - Staff security, including recovery review and staff identity
+    - Staff password reset
+  - **Feature changes:**
+    - Confirmation dialogs before suspending, lifting a suspension or deleting content; suspension from user reports was previously immediate.
+    - Debounced search and status/role tabs with counts.
+    - The roles invite/revoke reason uses an in-page dialog instead of an English `window.prompt`.
+    - KYC evidence has a zoom toggle (selfie no longer cropped) and per-document decisions.
+    - Removed invented fallback values ('القاهرة', 'حديثًا', 'مستأجر', a hard-coded "9:41 ص").
+    - Removed disabled placeholder buttons.
+    - Raw ISO dates are now formatted.
+  - **Demo mode:** `mockHandler.ts` now returns shapes the API validators accept for:
+    - analytics, transactions, reports overview, system health and campaigns
+    - session, staff security, support detail/team/commands, tours list/detail/decisions, closure queue/detail
+    - English status filters for users and properties
+
+    Security, closure and tour decisions are refused in demo with an Arabic message. Chat-policy and content settings still deliberately require the live server.
+  - **Locale:** admin numbers use Latin digits (`ar-EG-u-nu-latn`). System health keeps Arabic-Indic digits because `system-health.test.cjs` pins them.
+  - All existing behaviour contracts were kept: idempotency keys, receipt recovery, version-bound decisions and loading locks.
+- **Validation:**
+  - All 93 frontend node tests pass.
+  - `tsc --noEmit` is clean for both `frontend` and `frontend/landing`.
+  - ESLint reports 0 errors. Three `<img>` warnings remain in pre-existing files (PolicyMedia, IdentityImage).
+  - Screens were checked in Chrome at 1440px light, 1440px dark and 390px mobile against the demo-mode dev server.
+  - Live-backend flows were not exercised.
+- **Follow-up:**
+  - The legacy `frontend/src/app` shell (not served by landing) was not restyled.
+  - The Arabic microcopy added for new states should get a native-speaker review.
+  - Nothing was committed or deployed.
+- **Files:**
+  - `frontend/landing/src/app/(admin)/admin.css`
+  - `frontend/landing/src/components/admin/ui.tsx` (re-export shim)
+  - `frontend/src/components/admin/{ui.tsx, BrandSignature.tsx, SharedSidebar.tsx}`
+  - `frontend/src/components/admin/pages/**` (users, properties, kyc, moderation, reports, financials/transactions, roles, system/logs)
+  - `frontend/src/components/{analytics, account-closure, content, financials, layout, notifications, properties/PropertyReview.tsx, security, support, system/SystemHealth.tsx, tours, ui}/*`
+  - `frontend/src/context/AuthContext.tsx`
+  - `frontend/src/lib/admin-navigation.ts`
+  - `frontend/src/lib/api/{mockHandler.ts, payouts.ts}`
+  - `WORKLOG.md`

@@ -7,6 +7,8 @@ import { fetchPushCampaigns, fetchCampaignAudiences, previewCampaign, changeCamp
 import { isBackendEnabled } from '../../lib/api/config';
 import { PushCampaign } from '../../lib/api/types';
 import { ApiError } from '../../lib/api/client';
+import { BellRing, History, Megaphone, RotateCcw, Send, Users, XCircle } from 'lucide-react';
+import { Empty, Notice, Panel, StatusPill } from '../admin/ui';
 
 type Audience = 'all' | 'tenants' | 'landlords' | 'verified' | 'students' | 'companies';
 type PreviewIntent = {request_key: string; title: string; body: string; audience: Audience};
@@ -137,51 +139,88 @@ function CampaignEditor({owner, canOperate}: {owner?: string; canOperate: boolea
     setSelected(campaign); setTitle(campaign.title); setBody(campaign.body); setAudience(original.audience);
   }
 
-  if (!canOperate) return <p className="p-6">إدارة الحملات متاحة لمالك النظام المخوّل.</p>;
-
-  const button = 'min-h-12 rounded-xl border border-[var(--card-border)] px-4 py-3 disabled:opacity-50';
-  const field = 'w-full p-3 rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] text-[var(--foreground)]';
-  return <>
+  if (!canOperate) return <div className="admin-page">
     <Header title="حملات الإشعارات" />
-    <section dir="rtl" className="flex-1 flex flex-col p-4 md:p-6 space-y-4">
-    <p>راجع الجمهور والنص، ثم أكّد الإرسال وتابع النتيجة.</p>
-    <div className="admin-page-body space-y-6">
-      {loading && <p role="status">جارٍ تحميل الحملات واستعادة العملية السابقة…</p>}
-      {error && <p role="alert">{error}</p>}
-      {!isBackendEnabled() && <p role="status">المعاينة التجريبية لا ترسل إشعارات.</p>}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section aria-label="إنشاء ومراجعة حملة" className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-6 space-y-4">
-          <fieldset disabled={loading || busy || !!selected || unknown || journalError} className="space-y-4">
-            <label className="block">الجمهور<select className={field} value={audience} onChange={event => setAudience(event.target.value as Audience)}>
-              {!allowedAudiences.includes(audience) && <option value={audience} disabled>{audienceLabels[audience]} — غير متاح في الإصدار الحالي</option>}
-              {allowedAudiences.map(value => <option key={value} value={value}>{audienceLabels[value]}</option>)}
-            </select></label>
-            <label className="block">عنوان الإشعار<input className={field} maxLength={180} value={title} onChange={event => setTitle(event.target.value)} /></label>
-            <label className="block">نص الإشعار<textarea className={field} maxLength={2000} rows={5} value={body} onChange={event => setBody(event.target.value)} /></label>
-          </fieldset>
-          {!selected && <button className={button} disabled={loading || busy || journalError || !allowedAudiences.includes(audience) || !title.trim() || !body.trim() || !isBackendEnabled()} onClick={preview}>{busy ? 'جارٍ التحميل…' : unknown ? 'إعادة طلب المعاينة الأصلية' : 'معاينة الجمهور'}</button>}
-          {selected && <div className="space-y-3" aria-live="polite">
-            <p>{labels[selected.state ?? ''] ?? 'الحالة غير متاحة'} · {selected.recipientCount} مستلم</p>
-            <p>{selected.receiptCount ?? 0} إيصال مساحة · {selected.pushAccountCount ?? 0} حساب مؤهل لتنبيه Push واحد.</p><ul>{Object.entries(selected.workspaceCounts ?? {}).map(([space, count]) => <li key={space}>{({individual: "الأفراد", owner: "الملاك", student: "الطلاب", company: "الشركات", account: "الحساب"} as Record<string,string>)[space] || space}: {count}</li>)}</ul><p>تُراجع الأهلية والتفضيلات مرة أخرى قبل الإرسال. تبقى إيصالات التطبيق مستقلة عن Push؛ قبول المزود لا يثبت القراءة.</p>
-            {selected.state === 'preview' && <button className={button} disabled={loading || busy || unknown || journalError || !selected.can_confirm} onClick={() => command('confirm')}>تأكيد وإضافة للطابور</button>}
-            {selected.state === 'preview' && !selected.can_confirm && <p>الإرسال غير مفعّل في هذه البيئة.</p>}
-            {['preview', 'queued'].includes(selected.state ?? '') && <button className={button} disabled={loading || busy || unknown || journalError} onClick={() => command('cancel')}>إلغاء ما لم يبدأ إرساله</button>}
+    <div className="admin-page-body"><Notice tone="warning" title="غير متاح لحسابك">إدارة الحملات متاحة لمالك النظام المخوّل.</Notice></div>
+  </div>;
+
+  const spaceLabels: Record<string, string> = {individual: 'الأفراد', owner: 'الملاك', student: 'الطلاب', company: 'الشركات', account: 'الحساب'};
+  const stateTone = (state?: string | null) => state === 'complete' || state === 'accepted_by_provider' ? 'success' : state === 'failed' || state === 'cancelled' ? 'error' : state === 'preview' ? 'info' : 'warning';
+  const locked = loading || busy || !!selected || unknown || journalError;
+  return <div className="admin-page">
+    <Header
+      title="حملات الإشعارات"
+      subtitle="اكتب الإشعار، عاين الجمهور المؤهل، ثم أكّد الإرسال وتابع نتيجة التسليم."
+      onRefresh={() => void refresh()}
+      refreshing={busy}
+      actions={<button type="button" className="ui-btn" disabled={loading || busy || unknown || journalError} onClick={reset}><RotateCcw aria-hidden size={16} />حملة جديدة</button>}
+    />
+    <div className="admin-page-body">
+      {loading && <Notice tone="info" role="status">جارٍ تحميل الحملات واستعادة العملية السابقة…</Notice>}
+      {error && <Notice tone="error" role="alert">{error}</Notice>}
+      {!isBackendEnabled() && <Notice tone="warning" role="status">المعاينة التجريبية لا ترسل إشعارات.</Notice>}
+      <div className="ui-grid-main">
+        <Panel title={selected ? 'مراجعة الحملة' : 'إنشاء حملة'} icon={Megaphone} aria-label="إنشاء ومراجعة حملة"
+          description={selected ? 'النص مقفل بعد المعاينة. ابدأ حملة جديدة لتعديله.' : 'لا يُرسل شيء قبل المعاينة ثم التأكيد.'}
+          footer={!selected ? <div className="ui-actions">
+            <button type="button" className="ui-btn ui-btn-primary" disabled={loading || busy || journalError || !allowedAudiences.includes(audience) || !title.trim() || !body.trim() || !isBackendEnabled()} onClick={preview}>
+              {busy ? <span className="ui-spin" aria-hidden /> : <Users aria-hidden size={16} />}{busy ? 'جارٍ التحميل…' : unknown ? 'إعادة طلب المعاينة الأصلية' : 'معاينة الجمهور'}
+            </button>
+          </div> : undefined}>
+          <div className="ui-compose">
+            <fieldset disabled={locked} className="ui-grid" style={{ gap: '1rem', border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+              <label className="ui-field"><span className="ui-label">الجمهور</span><select className="ui-select" value={audience} onChange={event => setAudience(event.target.value as Audience)}>
+                {!allowedAudiences.includes(audience) && <option value={audience} disabled>{audienceLabels[audience]} — غير متاح في الإصدار الحالي</option>}
+                {allowedAudiences.map(value => <option key={value} value={value}>{audienceLabels[value]}</option>)}
+              </select></label>
+              <label className="ui-field"><span className="ui-label">عنوان الإشعار <small>{title.length}/180</small></span><input className="ui-input" maxLength={180} value={title} onChange={event => setTitle(event.target.value)} placeholder="مثال: شقق جديدة بالقرب منك" /></label>
+              <label className="ui-field"><span className="ui-label">نص الإشعار <small>{body.length}/2000</small></span><textarea className="ui-textarea" maxLength={2000} rows={5} value={body} onChange={event => setBody(event.target.value)} placeholder="جملة أو جملتان واضحتان تخبران المستخدم بما يهمه." /></label>
+            </fieldset>
+            <div className="ui-grid" style={{ gap: '.5rem', alignContent: 'start' }} aria-label="معاينة الإشعار على الهاتف">
+              <span className="ui-label">كما سيظهر على الهاتف</span>
+              <div className="ui-push-preview">
+                <span className="ui-push-app"><BellRing aria-hidden size={13} />سكون · الآن</span>
+                <strong>{title.trim() || 'عنوان الإشعار'}</strong>
+                <p>{body.trim() || 'سيظهر نص الإشعار هنا.'}</p>
+              </div>
+              <span className="ui-help">يقتطع الهاتف النص الطويل بعد سطرين تقريبًا.</span>
+            </div>
+          </div>
+
+          {selected && <div className="ui-grid" style={{ gap: '1rem', marginTop: '1.25rem' }} aria-live="polite">
+            <dl className="ui-facts">
+              <div><dt>الحالة</dt><dd><StatusPill value={labels[selected.state ?? ''] ?? 'الحالة غير متاحة'} tone={stateTone(selected.state)} /></dd></div>
+              <div><dt>المستلمون</dt><dd>{selected.recipientCount}</dd></div>
+              <div><dt>إيصالات المساحات</dt><dd>{selected.receiptCount ?? 0}</dd></div>
+              <div><dt>مؤهلون لتنبيه Push</dt><dd>{selected.pushAccountCount ?? 0}</dd></div>
+            </dl>
+            {Object.keys(selected.workspaceCounts ?? {}).length > 0 && <div className="ui-legend">{Object.entries(selected.workspaceCounts ?? {}).map(([space, count]) => <span key={space}>{spaceLabels[space] || space}: <strong>{count}</strong></span>)}</div>}
+            <p className="ui-help">تُراجع الأهلية والتفضيلات مرة أخرى قبل الإرسال. تبقى إيصالات التطبيق مستقلة عن Push؛ قبول المزود لا يثبت القراءة.</p>
+            {selected.state === 'preview' && !selected.can_confirm && <Notice tone="warning">الإرسال غير مفعّل في هذه البيئة.</Notice>}
+            <div className="ui-actions">
+              {selected.state === 'preview' && <button type="button" className="ui-btn ui-btn-primary" disabled={loading || busy || unknown || journalError || !selected.can_confirm} onClick={() => command('confirm')}><Send aria-hidden size={16} />تأكيد وإضافة للطابور</button>}
+              {['preview', 'queued'].includes(selected.state ?? '') && <button type="button" className="ui-btn ui-btn-danger" disabled={loading || busy || unknown || journalError} onClick={() => command('cancel')}><XCircle aria-hidden size={16} />إلغاء ما لم يبدأ إرساله</button>}
+            </div>
           </div>}
-          <div className="flex flex-wrap gap-2"><button className={button} disabled={loading || busy} onClick={refresh}>تحديث واستعادة الحالة</button><button className={button} disabled={loading || busy || unknown || journalError} onClick={reset}>حملة جديدة</button></div>
-        </section>
-        <section aria-label="سجل الحملات" className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-6 space-y-4">
-          <h2>سجل الحملات</h2>
-          {!campaigns.length && <p>لا توجد حملات مسجلة.</p>}
-          {campaigns.map(campaign => <article key={campaign.id} className="border-b border-[var(--divider)] pb-4 space-y-2">
-            <h3>{campaign.title}</h3><p className="whitespace-pre-wrap break-words">{campaign.body}</p>
-            <p>{labels[campaign.state ?? ''] ?? 'غير متاح'} · {campaign.recipientCount} مستلم</p>
-            <ul>{Object.entries(campaign.deliveryCounts ?? {}).map(([state, count]) => <li key={state}>{labels[state] ?? state}: {count}</li>)}</ul>
-            <button className={button} disabled={loading || busy || unknown} onClick={() => review(campaign)}>مراجعة الحملة</button>
-          </article>)}
-        </section>
+        </Panel>
+
+        <Panel title="سجل الحملات" icon={History} aria-label="سجل الحملات" bodyClassName="none" clip>
+          {!campaigns.length ? <Empty icon={Megaphone} title="لا توجد حملات مسجلة" description="ستظهر الحملات هنا بعد أول معاينة." />
+            : <ul className="ui-list">{campaigns.map(campaign => <li key={campaign.id} style={{ alignItems: 'flex-start', ...(selected?.id === campaign.id ? { background: 'var(--hover)' } : {}) }}>
+              <div className="ui-list-main">
+                <span className="ui-list-title">{campaign.title}</span>
+                <span className="ui-list-sub" style={{ whiteSpace: 'pre-wrap', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{campaign.body}</span>
+                <span className="ui-list-sub" style={{ marginTop: '.35rem' }}>
+                  <StatusPill value={labels[campaign.state ?? ''] ?? 'غير متاح'} tone={stateTone(campaign.state)} /> · {campaign.recipientCount} مستلم
+                  {Object.entries(campaign.deliveryCounts ?? {}).map(([state, count]) => <span key={state}> · {labels[state] ?? state}: {count}</span>)}
+                </span>
+              </div>
+              <button type="button" className="ui-btn ui-btn-sm" disabled={loading || busy || unknown} onClick={() => review(campaign)}>مراجعة</button>
+            </li>)}</ul>}
+        </Panel>
       </div>
     </div>
-  </section></>;
+  </div>;
 }
 
 export default function PushCampaigns(props: {owner?: string; canOperate: boolean}) {
