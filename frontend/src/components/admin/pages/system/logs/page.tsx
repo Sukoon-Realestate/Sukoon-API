@@ -76,187 +76,81 @@ export default function SystemAuditLogsPage() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [query.type, query.search, query.page, requestKey]);
 
+  const tabs: Array<[AuditType, string]> = [['all', 'كل الإجراءات'], ['kyc', 'التوثيق'], ['props', 'العقارات'], ['users', 'المستخدمون'], ['system', 'النظام']];
+  const badgeTone: Record<string, string> = { 'KYC': 'is-success', 'عقار': 'is-info', 'مستخدم': 'is-warning', 'دور': 'is-neutral', 'دعم': 'is-info', 'بلاغ': 'is-error', 'نظام': 'is-neutral' };
+
   return (
-    <div className="flex-1 flex flex-col pb-12">
+    <div className="admin-page">
       <Header
-        title="سجل النشاط – Activity Logs"
-        subtitle="سجل العمليات والإجراءات الإدارية، التحركات الحية وتتبع المشرفين"
+        title="سجل النشاط"
+        subtitle="كل إجراء إداري مسجل: من نفّذه، وعلى ماذا، ومتى."
       />
 
-      <div className="admin-page-body min-w-0 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        {/* Top Control Bar */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="relative w-full md:w-72">
-            <input
-              type="text"
-              placeholder="بحث في السجل..."
-              value={searchQuery}
-              onChange={(e) => filter(query.type, e.target.value)}
-              className="w-full pl-4 pr-10 py-2 bg-[var(--card-bg)] rounded-full border border-[var(--card-border)] text-xs focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-[#0D7C66] transition-all placeholder:text-[var(--text-subtle)] text-[var(--foreground)]"
-            />
-            <Search className="w-4 h-4 text-[var(--text-subtle)] absolute right-3.5 top-2.5" />
+      <div className="admin-page-body">
+        {exportMessage && <p role={exportFailed ? 'alert' : 'status'} className={`ui-notice ${exportFailed ? 'is-error' : 'is-success'}`}><span>{exportMessage}</span></p>}
+
+        <section className="ui-panel is-clip" aria-label="سجل النشاط">
+          <div className="ui-toolbar">
+            <div className="ui-segmented" role="group" aria-label="نوع الإجراء">
+              {tabs.map(([type, label]) => <button key={type} type="button" aria-pressed={activeTab === type} onClick={() => filter(type, query.search)}>{label}</button>)}
+            </div>
+            <div className="ui-actions">
+              <label className="ui-search">
+                <Search aria-hidden size={16} />
+                <input
+                  type="search"
+                  placeholder="بحث في السجل…"
+                  aria-label="بحث في السجل"
+                  value={searchQuery}
+                  onChange={(e) => filter(query.type, e.target.value)}
+                />
+              </label>
+              <button type="button" onClick={exportPage} disabled={!currentPage || logs.length === 0} className="ui-btn" title="تصدير الصفحة المعروضة فقط وفق البحث والتصفية الحاليين">
+                <Download aria-hidden size={16} />تصدير الصفحة CSV
+              </button>
+            </div>
           </div>
 
-          {/* Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto justify-start md:justify-end">
-            <button
-              onClick={() => filter('all', query.search)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === 'all'
-                  ? 'bg-[#0D7C66] text-white shadow-[var(--shadow-card)]'
-                  : 'bg-[var(--card-bg)] text-[var(--text-muted)] hover:bg-[var(--card-hover)] border border-[var(--card-border)]'
-              }`}
-            >
-              كل الإجراءات
-            </button>
-            <button
-              onClick={() => filter('kyc', query.search)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === 'kyc'
-                  ? 'bg-[#0D7C66] text-white shadow-[var(--shadow-card)]'
-                  : 'bg-[var(--card-bg)] text-[var(--text-muted)] hover:bg-[var(--card-hover)] border border-[var(--card-border)]'
-              }`}
-            >
-              KYC
-            </button>
-            <button
-              onClick={() => filter('props', query.search)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === 'props'
-                  ? 'bg-[#0D7C66] text-white shadow-[var(--shadow-card)]'
-                  : 'bg-[var(--card-bg)] text-[var(--text-muted)] hover:bg-[var(--card-hover)] border border-[var(--card-border)]'
-              }`}
-            >
-              عقارات
-            </button>
-            <button
-              onClick={() => filter('users', query.search)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === 'users'
-                  ? 'bg-[#0D7C66] text-white shadow-[var(--shadow-card)]'
-                  : 'bg-[var(--card-bg)] text-[var(--text-muted)] hover:bg-[var(--card-hover)] border border-[var(--card-border)]'
-              }`}
-            >
-              مستخدمون
-            </button>
-            <button
-              onClick={() => filter('system', query.search)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === 'system'
-                  ? 'bg-[#0D7C66] text-white shadow-[var(--shadow-card)]'
-                  : 'bg-[var(--card-bg)] text-[var(--text-muted)] hover:bg-[var(--card-hover)] border border-[var(--card-border)]'
-              }`}
-            >
-              نظام
-            </button>
-            <button onClick={exportPage} disabled={!currentPage || logs.length === 0} className="disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 bg-[var(--card-bg)] px-4 py-1.5 rounded-full border border-[var(--card-border)] text-xs font-bold text-[var(--foreground)] hover:bg-[var(--card-hover)] transition-colors shadow-[var(--shadow-card)] cursor-pointer">
-              <Download className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-              <span>تصدير الصفحة CSV</span>
-            </button>
-          </div>
-        </div>
-
-        <p className="text-xs text-[var(--text-muted)]">
-          تصدير CSV يشمل سجلات الصفحة المعروضة فقط وفق البحث والتصفية الحاليين، وليس جميع صفحات السجل.
-        </p>
-        {exportMessage && <p role={exportFailed ? 'alert' : 'status'}>{exportMessage}</p>}
-        {/* Audit Log Table Container */}
-        <div className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-[var(--shadow-card)] overflow-hidden">
-          <TableScroll>
-            <table className="w-full text-right border-collapse">
-              <thead>
-                <tr className="bg-[var(--table-header-bg)] border-b border-[var(--card-border)] text-[var(--text-muted)] text-xs font-bold">
-                  <th className="py-4 px-6">الوقت</th>
-                  <th className="py-4 px-6">الإجراء</th>
-                  <th className="py-4 px-6">النوع</th>
-                  <th className="py-4 px-6">المستهدف</th>
-                  <th className="py-4 px-6">المشرف</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--divider)] text-xs">
-                {isLoading ? (
+          {isLoading ? (
+            <div className="ui-loading" role="status"><span className="ui-spin" aria-hidden />جاري تحميل السجل…</div>
+          ) : hasError ? (
+            <div className="ui-empty">
+              <div role="alert" className="ui-notice is-error"><span>تعذر تحميل سجل النشاط. لا يمكن تأكيد النتائج.</span></div>
+              <button type="button" onClick={() => { setExportMessage(''); setRetry(value => value + 1); }} className="ui-btn">إعادة المحاولة</button>
+            </div>
+          ) : logs.length === 0 ? (
+            <div className="ui-empty"><strong>لا توجد سجلات مطابقة</strong><p>غيّر نوع الإجراء أو كلمة البحث.</p></div>
+          ) : (
+            <TableScroll label="جدول سجل النشاط">
+              <table className="ui-table">
+                <thead>
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-[var(--text-subtle)] font-medium">
-                      جاري تحميل السجل...
-                    </td>
+                    <th>الوقت</th>
+                    <th>الإجراء</th>
+                    <th>النوع</th>
+                    <th>المستهدف</th>
+                    <th>المشرف</th>
                   </tr>
-                ) : hasError ? (
-                  <tr><td colSpan={5} className="py-8 text-center">
-                    <div role="alert">تعذر تحميل سجل النشاط. لا يمكن تأكيد النتائج.</div>
-                    <button onClick={() => { setExportMessage(''); setRetry(value => value + 1); }}
-                      className="mt-3 rounded-lg border px-4 py-2">إعادة المحاولة</button>
-                  </td></tr>
-                ) : logs.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-[var(--text-subtle)] font-medium">
-                      لا توجد سجلات مطابقة
-                    </td>
-                  </tr>
-                ) : (
-                  logs.map((log) => (
-                    <tr
-                      key={log.id}
-                      className="hover:bg-[var(--table-row-hover)] transition-colors"
-                    >
-                      <td className="py-4 px-6 font-mono text-[var(--text-subtle)] font-semibold dir-ltr text-right">
-                        {log.time}
-                      </td>
-                      <td className="py-4 px-6 font-bold text-[var(--foreground)]">
-                        {log.action}
-                      </td>
-                      <td className="py-4 px-6">
-                        {log.typeBadge === 'KYC' && (
-                          <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">
-                            KYC
-                          </span>
-                        )}
-                        {log.typeBadge === 'عقار' && (
-                          <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-rose-100 text-rose-800">
-                            عقار
-                          </span>
-                        )}
-                        {log.typeBadge === 'مستخدم' && (
-                          <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800">
-                            مستخدم
-                          </span>
-                        )}
-                        {log.typeBadge === 'دور' && (
-                          <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800">
-                            دور
-                          </span>
-                        )}
-                        {log.typeBadge === 'دعم' && (
-                          <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">
-                            دعم
-                          </span>
-                        )}
-                        {log.typeBadge === 'بلاغ' && (
-                          <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-[var(--badge-bg-muted)] text-[var(--foreground)]">
-                            بلاغ
-                          </span>
-                        )}
-                        {log.typeBadge === 'نظام' && (
-                          <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-teal-100 text-teal-800">
-                            نظام
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-4 px-6 text-[var(--text-muted)] font-medium">
-                        {log.target}
-                      </td>
-                      <td className="py-4 px-6 font-bold text-[var(--foreground)]">
-                        {log.operator}
-                      </td>
+                </thead>
+                <tbody>
+                  {logs.map((log) => (
+                    <tr key={log.id}>
+                      <td className="is-muted is-nowrap" dir="ltr" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{log.time}</td>
+                      <td style={{ fontWeight: 600, minWidth: '14rem' }}>{log.action}</td>
+                      <td><span className={`ui-badge ${badgeTone[log.typeBadge] ?? 'is-neutral'}`}>{log.typeBadge}</span></td>
+                      <td className="is-muted">{log.target}</td>
+                      <td style={{ fontWeight: 600 }}>{log.operator}</td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </TableScroll>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
+          )}
           {currentPage && <Pagination currentPage={currentPage.page}
             totalPages={currentPage.total_pages} totalItems={currentPage.count}
             itemsPerPage={currentPage.per_page} onPageChange={changePage} />}
-        </div>
+        </section>
+        <p className="ui-help">تصدير CSV يشمل سجلات الصفحة المعروضة فقط وفق البحث والتصفية الحاليين، وليس جميع صفحات السجل.</p>
       </div>
     </div>
   );

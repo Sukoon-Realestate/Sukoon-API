@@ -6,7 +6,6 @@ import { fetchSystemHealth } from '../../lib/api/system';
 import { ApiError } from '../../lib/api/client';
 import type { SystemHealth } from '../../lib/api/types';
 
-const panel = 'min-w-0 space-y-3 rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-4 sm:p-5';
 const unavailable = 'غير متاح';
 const seconds = (value: number | null | undefined) => value == null ? unavailable : `${Math.round(value)} ثانية`;
 const millis = (value: number | null | undefined) => value == null ? unavailable : `${value.toLocaleString('ar-EG', { maximumFractionDigits: 1 })} مللي ثانية`;
@@ -24,57 +23,76 @@ export function SystemHealthReadings({ data }: { data: SystemHealth }) {
   const incidents = data.incidents ?? [];
   const windowLabel = t ? `خلال نافذة القياس: ${seconds(t.window_seconds)}` : 'فترة القياس غير متاحة';
   const database = data.metrics.dbStatus === 'Reachable' ? 'الاتصال متاح' : 'الاتصال غير مؤكد';
+  const reachable = data.metrics.dbStatus === 'Reachable';
+  const openIncidents = incidents.filter(item => item.state === 'open').length;
   return <>
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="ui-stats" role="group" aria-label="المؤشرات الرئيسية">
       {[
-        ['التوفر التاريخي', unavailable, 'لا يتوفر قياس تاريخي لنسبة التوفر.'],
-        ['متوسط استجابة API', millis(t?.average_ms), windowLabel],
-        ['أخطاء الخادم 5xx', t?.server_errors ?? unavailable, windowLabel],
-        ['قاعدة البيانات', database, `وقت فحص الاتصال: ${date(data.metrics.dbSub)}`],
-      ].map(([label, value, description]) => <dl className={panel} key={label}>
-        <dt className="font-semibold">{label}</dt><dd className="text-2xl font-bold">{value}</dd>
-        <dd className="text-sm text-[var(--text-muted)]">{description}</dd>
+        ['التوفر التاريخي', unavailable, 'لا يتوفر قياس تاريخي لنسبة التوفر.', ''],
+        ['متوسط استجابة API', millis(t?.average_ms), windowLabel, ''],
+        ['أخطاء الخادم 5xx', t?.server_errors ?? unavailable, windowLabel, t?.server_errors ? 'ui-tone-error' : ''],
+        ['قاعدة البيانات', database, `وقت فحص الاتصال: ${date(data.metrics.dbSub)}`, reachable ? 'ui-tone-success' : 'ui-tone-warning'],
+      ].map(([label, value, description, tone]) => <dl className="ui-stat" key={label}>
+        <dt className="ui-stat-label">{label}</dt><dd className={`ui-stat-value ${value === unavailable ? 'is-muted' : tone}`}>{value}</dd>
+        <dd className="ui-stat-hint">{description}</dd>
       </dl>)}
     </div>
-    {t && <section className={panel} aria-label="القياسات المسجلة">
-      <h2 className="font-bold">القياسات المسجلة</h2>
-      <p>الحالة: {stateLabels[t.state] ?? unavailable} · {windowLabel}</p>
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div><dt>عدد الطلبات</dt><dd>{t.requests ?? unavailable}</dd></div>
-        <div><dt>نسبة أخطاء الخادم</dt><dd>{t.error_rate == null ? unavailable : `${(t.error_rate * 100).toLocaleString('ar-EG', { maximumFractionDigits: 2 })}%`}</dd></div>
-        <div><dt>زمن 95٪ من الطلبات (p95)</dt><dd>{t.p95_upper_ms != null ? `حتى ${millis(t.p95_upper_ms)}`
-          : t.p95_lower_ms != null ? `يتجاوز ${millis(t.p95_lower_ms)}` : unavailable}</dd></div>
-        <div><dt>ذاكرة الحاوية</dt><dd>{t.memory.ratio == null ? unavailable : `${(t.memory.ratio * 100).toLocaleString('ar-EG', { maximumFractionDigits: 1 })}%`}</dd></div>
-        <div><dt>المهام المنتظرة</dt><dd>{t.queue?.pending ?? unavailable} · {stateLabels[t.queue?.state ?? 'unavailable'] ?? unavailable}</dd></div>
-        <div><dt>عمر أقدم مهمة</dt><dd>{seconds(t.queue?.oldest_seconds)}</dd></div>
-      </dl>
-      <p>تشغيل العمال والجدولة: {t.runtime == null ? 'غير مؤكد' : t.runtime.failures.length ? 'توجد حالات تحتاج متابعة' : 'لم تُرصد أعطال في هذه القراءة'}</p>
-      {!!t.runtime?.failures.length && <ul className="list-inside list-disc">{t.runtime.failures.map(code => <li key={code} dir="ltr">{code}</li>)}</ul>}
-      <p className="text-sm">إصدار الخدمة: <bdi>{t.release_sha || unavailable}</bdi></p>
-    </section>}
-    <section className={panel} aria-label="التنبيهات التشغيلية">
-      <h2 className="font-bold">التنبيهات التشغيلية المسجلة</h2>
-      <p className="text-sm text-[var(--text-muted)]">القياس المفقود لا يثبت استعادة الخدمة. الحالات المفتوحة تظل بحاجة إلى متابعة.</p>
-      {!incidents.length ? <p>لا توجد تنبيهات مسجلة.</p> : <ul className="space-y-4">{incidents.map(item => <li key={item.code}>
-        <p className="font-semibold">{incidentLabels[item.code] ?? item.code} — {item.state === 'open' ? 'مفتوح' : 'تمت الاستعادة'}</p>
-        <p>مرات الحدوث: {item.occurrences} · بدأ: {date(item.opened_at)}{item.resolved_at && ` · تمت الاستعادة: ${date(item.resolved_at)}`}</p>
-      </li>)}</ul>}
-    </section>
-    <section className={panel} aria-label="أداء المسارات">
-      <h2 className="font-bold">أداء مسارات API</h2><p>{windowLabel}</p>
-      {!t?.routes.length ? <p>لا تتوفر قياسات للمسارات في هذه القراءة.</p> : <ul className="grid gap-4 lg:grid-cols-2">{t.routes.map(row => <li key={row.route} className="min-w-0 rounded-lg border border-[var(--divider)] p-3">
-        <p dir="ltr" className="break-all font-mono text-sm">{row.route}</p>
-        <p>الطلبات: {row.requests} · أخطاء 5xx: {row.errors}</p>
-        <p>متوسط الاستجابة: {row.requests ? millis(row.duration_ms / row.requests) : unavailable}</p>
-      </li>)}</ul>}
-    </section>
-    <section className={panel} aria-label="سجل التدقيق">
-      <h2 className="font-bold">أحدث عمليات الإدارة</h2>
-      {!data.auditLogs.length ? <p>لا توجد عمليات مسجلة.</p> : <ul className="divide-y divide-[var(--divider)]">{data.auditLogs.slice(0, 6).map(log => <li key={log.id} className="space-y-1 py-3">
-        <p className="font-semibold">{log.typeBadge} · {log.action}</p>
-        <p>{log.operator} · {log.time}</p><p className="text-sm">{log.target}</p>
-      </li>)}</ul>}
-    </section>
+    {openIncidents > 0 && <p className="ui-notice is-error" role="status"><span><strong>{openIncidents} تنبيه تشغيلي مفتوح</strong> راجع قسم التنبيهات أدناه.</span></p>}
+    <div className="ui-grid-main">
+      <div className="ui-grid">
+        {t && <section className="ui-panel" aria-label="القياسات المسجلة">
+          <div className="ui-panel-head"><div><h2 className="ui-panel-title">القياسات المسجلة</h2><p className="ui-panel-desc">الحالة: {stateLabels[t.state] ?? unavailable} · {windowLabel}</p></div></div>
+          <div className="ui-panel-body ui-grid" style={{ gap: '1rem' }}>
+            <dl className="ui-facts">
+              <div><dt>عدد الطلبات</dt><dd>{t.requests ?? unavailable}</dd></div>
+              <div><dt>نسبة أخطاء الخادم</dt><dd>{t.error_rate == null ? unavailable : `${(t.error_rate * 100).toLocaleString('ar-EG', { maximumFractionDigits: 2 })}%`}</dd></div>
+              <div><dt>زمن 95٪ من الطلبات (p95)</dt><dd>{t.p95_upper_ms != null ? `حتى ${millis(t.p95_upper_ms)}`
+                : t.p95_lower_ms != null ? `يتجاوز ${millis(t.p95_lower_ms)}` : unavailable}</dd></div>
+              <div><dt>ذاكرة الحاوية</dt><dd>{t.memory.ratio == null ? unavailable : `${(t.memory.ratio * 100).toLocaleString('ar-EG', { maximumFractionDigits: 1 })}%`}</dd></div>
+              <div><dt>المهام المنتظرة</dt><dd>{t.queue?.pending ?? unavailable} · {stateLabels[t.queue?.state ?? 'unavailable'] ?? unavailable}</dd></div>
+              <div><dt>عمر أقدم مهمة</dt><dd>{seconds(t.queue?.oldest_seconds)}</dd></div>
+            </dl>
+            {t.memory.ratio != null && <div className="ui-meter" aria-hidden><span style={{ width: `${Math.min(100, t.memory.ratio * 100)}%`, background: t.memory.ratio > .85 ? 'var(--error)' : t.memory.ratio > .7 ? 'var(--warning)' : 'var(--accent)' }} /></div>}
+            <p className={`ui-notice ${t.runtime == null ? 'is-warning' : t.runtime.failures.length ? 'is-error' : 'is-success'}`}><span>تشغيل العمال والجدولة: {t.runtime == null ? 'غير مؤكد' : t.runtime.failures.length ? 'توجد حالات تحتاج متابعة' : 'لم تُرصد أعطال في هذه القراءة'}</span></p>
+            {!!t.runtime?.failures.length && <ul className="ui-chips">{t.runtime.failures.map(code => <li key={code} dir="ltr" className="ui-badge is-error">{code}</li>)}</ul>}
+            <p className="ui-help">إصدار الخدمة: <bdi dir="ltr">{t.release_sha || unavailable}</bdi></p>
+          </div>
+        </section>}
+        <section className="ui-panel is-clip" aria-label="أداء المسارات">
+          <div className="ui-panel-head is-divided"><div><h2 className="ui-panel-title">أداء مسارات API</h2><p className="ui-panel-desc">{windowLabel}</p></div></div>
+          {!t?.routes.length ? <p className="ui-panel-body ui-help">لا تتوفر قياسات للمسارات في هذه القراءة.</p> : <ul className="ui-list">{t.routes.map(row => <li key={row.route}>
+            <div className="ui-list-main">
+              <span className="ui-list-title" dir="ltr" style={{ textAlign: 'right', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12.5 }}>{row.route}</span>
+              <span className="ui-list-sub">الطلبات: {row.requests} · أخطاء 5xx: {row.errors} · متوسط الاستجابة: {row.requests ? millis(row.duration_ms / row.requests) : unavailable}</span>
+            </div>
+            {row.errors > 0 && <span className="ui-badge is-dot is-error">أخطاء</span>}
+          </li>)}</ul>}
+        </section>
+      </div>
+      <div className="ui-grid">
+        <section className="ui-panel is-clip" aria-label="التنبيهات التشغيلية">
+          <div className="ui-panel-head is-divided"><div><h2 className="ui-panel-title">التنبيهات التشغيلية المسجلة</h2><p className="ui-panel-desc">القياس المفقود لا يثبت استعادة الخدمة. الحالات المفتوحة تظل بحاجة إلى متابعة.</p></div></div>
+          {!incidents.length ? <p className="ui-panel-body ui-help">لا توجد تنبيهات مسجلة.</p> : <ul className="ui-list">{incidents.map(item => <li key={item.code}>
+            <span className={`ui-list-icon ${item.state === 'open' ? 'is-error' : 'is-neutral'}`} aria-hidden>!</span>
+            <div className="ui-list-main">
+              <span className="ui-list-title">{incidentLabels[item.code] ?? item.code} — {item.state === 'open' ? 'مفتوح' : 'تمت الاستعادة'}</span>
+              <span className="ui-list-sub">مرات الحدوث: {item.occurrences} · بدأ: {date(item.opened_at)}{item.resolved_at && ` · تمت الاستعادة: ${date(item.resolved_at)}`}</span>
+            </div>
+          </li>)}</ul>}
+        </section>
+        <section className="ui-panel is-clip" aria-label="سجل التدقيق">
+          <div className="ui-panel-head is-divided"><div><h2 className="ui-panel-title">أحدث عمليات الإدارة</h2></div></div>
+          {!data.auditLogs.length ? <p className="ui-panel-body ui-help">لا توجد عمليات مسجلة.</p> : <ul className="ui-list">{data.auditLogs.slice(0, 6).map(log => <li key={log.id}>
+            <div className="ui-list-main">
+              <span className="ui-list-title">{log.action}</span>
+              <span className="ui-list-sub">{log.operator} · {log.time}</span>
+              <span className="ui-list-sub">{log.target}</span>
+            </div>
+            <span className="ui-badge is-neutral">{log.typeBadge}</span>
+          </li>)}</ul>}
+        </section>
+      </div>
+    </div>
   </>;
 }
 
@@ -98,15 +116,14 @@ export default function SystemHealthPage() {
     return () => controller.abort();
   }, [refresh]);
 
-  return <div dir="rtl" className="min-w-0 flex-1 pb-12 [overflow-wrap:anywhere]">
-    <Header title="صحة النظام وسجل التدقيق" subtitle="القياسات المسجلة وحالة المهام وعمليات الإدارة"
-      lastUpdated={data?.telemetry ? date(data.telemetry.measured_at * 1000) : 'لم تكتمل القراءة'} />
-    <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8" aria-busy={busy}>
-      <button type="button" className="min-h-12 rounded-xl border px-4 py-3 disabled:opacity-50" disabled={busy} onClick={() => setRefresh(value => value + 1)}>
-        {busy ? 'جارٍ تحديث القياسات…' : 'تحديث القياسات'}
-      </button>
-      {!busy && result?.error && <p role="alert">{result.error}{data && ' البيانات الظاهرة تخص آخر قراءة ناجحة، وليست نتيجة التحديث الحالي.'}</p>}
-      {busy && data && <p role="status">البيانات الظاهرة تخص آخر قراءة ناجحة حتى اكتمال التحديث.</p>}
+  return <div className="admin-page">
+    <Header title="صحة النظام" subtitle="القياسات المسجلة، حالة المهام، التنبيهات التشغيلية، وأحدث عمليات الإدارة."
+      lastUpdated={data?.telemetry ? date(data.telemetry.measured_at * 1000) : 'لم تكتمل القراءة'}
+      onRefresh={() => setRefresh(value => value + 1)} refreshing={busy} />
+    <main className="admin-page-body" aria-busy={busy}>
+      {!busy && result?.error && <p role="alert" className="ui-notice is-error"><span>{result.error}{data && ' البيانات الظاهرة تخص آخر قراءة ناجحة، وليست نتيجة التحديث الحالي.'}</span></p>}
+      {busy && data && <p role="status" className="ui-notice is-info"><span>البيانات الظاهرة تخص آخر قراءة ناجحة حتى اكتمال التحديث.</span></p>}
+      {busy && !data && <div className="ui-panel"><div className="ui-loading" role="status"><span className="ui-spin" aria-hidden />جارٍ تحديث القياسات…</div></div>}
       {data && <SystemHealthReadings data={data} />}
     </main>
   </div>;

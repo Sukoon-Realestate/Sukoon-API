@@ -40,12 +40,14 @@ def canonical_scope(data, notification_type="general"):
     return "account"
 
 
-def request_scope(request):
+def request_scope(request, *, allow_personal=False):
     value = request.query_params.get("scope", "workspace")
     if value == "workspace":
         value = request.query_params.get("workspace", "individual")
     if value == "tenant":
         value = "individual"
+    if value == "personal" and allow_personal:
+        return value
     if value not in SCOPES:
         raise ValidationError({"scope": "Choose account or a supported workspace."})
     return value
@@ -59,7 +61,10 @@ def filter_scope(queryset, scope):
     from django.core.exceptions import ValidationError as ModelValidationError
     from rest_framework.exceptions import APIException
 
-    queryset = queryset.filter(scope=scope) if scope else queryset
+    if scope == "personal":
+        queryset = queryset.filter(scope__in=("individual", "owner"))
+    elif scope:
+        queryset = queryset.filter(scope=scope)
     request = http_context()
     if request is None:
         return queryset

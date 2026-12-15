@@ -151,8 +151,10 @@ urlpatterns += [
 
 from core_apps.admin_api.views.property_views import (
     AdminPropertyBlockAPIView, AdminPropertyUnblockAPIView, AdminPropertyReceiptAPIView,
+    AdminPropertyDistrictAPIView,
 )
 urlpatterns += [
+    path("properties/<uuid:property_id>/district/", AdminPropertyDistrictAPIView.as_view(), name="admin-property-district"),
     path("properties/<uuid:property_id>/block/", AdminPropertyBlockAPIView.as_view()),
     path("properties/<uuid:property_id>/unblock/", AdminPropertyUnblockAPIView.as_view()),
     path("properties/<uuid:property_id>/receipts/<uuid:key>/", AdminPropertyReceiptAPIView.as_view()),

@@ -35,7 +35,7 @@ test('analytics passes the cancellation signal and rejects data from another per
   for (const invalid of [null, {}, { ...snapshot(), period: { ...snapshot().period, days: 30 } },
     { ...snapshot(), snapshot_measured_at: 'unknown' }, { ...snapshot(), dailyChart: null }]) {
     response = invalid;
-    await assert.rejects(fetchAnalyticsStats('7', controller.signal), /Invalid analytics response/);
+    await assert.rejects(fetchAnalyticsStats('7', controller.signal), /بيانات التحليلات غير صالحة/);
   }
 });
 
@@ -66,6 +66,6 @@ test('administrative follow-ups accept only real nonnegative counts and known qu
     ...[-1, 0.5, '4'].map(count => ({ ...result, results: [{ ...row, count }] })),
     ...['https://example.invalid', '//example.invalid', '/admin/users/fake-id', 'javascript:alert(1)'].map(href => ({ ...result, results: [{ ...row, href }] }))]) {
     response = invalid;
-    await assert.rejects(fetchAdminFollowups(), /Invalid administrative follow-up response/);
+    await assert.rejects(fetchAdminFollowups(), /بيانات المتابعات الإدارية غير صالحة/);
   }
 });

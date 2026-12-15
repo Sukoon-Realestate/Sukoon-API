@@ -58,7 +58,7 @@ test('health distinguishes zero observations from unknown measurements and rejec
   ];
   for (const value of broken) {
     response = value;
-    await assert.rejects(fetchSystemHealth(controller.signal), /Invalid system health response/);
+    await assert.rejects(fetchSystemHealth(controller.signal), /بيانات حالة النظام غير صالحة/);
   }
 });
 

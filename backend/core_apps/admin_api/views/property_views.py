@@ -8,6 +8,9 @@ from core_apps.admin_api.serializers import (
     AdminPropertyItemSerializer,
     AdminPropertyActionSerializer,
 )
+from core_apps.admin_api.serializers.property_serializers import (
+    AdminPropertyDistrictSerializer,
+)
 from core_apps.admin_api.services import (
     get_admin_properties_queryset,
     get_admin_property_metrics,
@@ -67,7 +70,7 @@ class AdminPropertyDetailAPIView(APIView):
 
 class AdminPropertyDecisionAPIView(APIView):
     permission_classes = [IsPropertyReviewer]
-    action = None
+    decision = None
 
     def post(self, request, property_id):
         from core_apps.common.idempotency import request_key, response_headers
@@ -78,7 +81,7 @@ class AdminPropertyDecisionAPIView(APIView):
         result, code, replayed = decide(
             property_id,
             reviewer=request.user,
-            action=self.action,
+            action=self.decision,
             request_key=request_key(request),
             auth_claims=request.auth,
             **serializer.validated_data,
@@ -87,23 +90,44 @@ class AdminPropertyDecisionAPIView(APIView):
 
 
 class AdminPropertyApproveAPIView(AdminPropertyDecisionAPIView):
-    action = "approve"
+    decision = "approve"
 
 
 class AdminPropertyRejectAPIView(AdminPropertyDecisionAPIView):
-    action = "reject"
+    decision = "reject"
 
 
 class AdminPropertyRevisionAPIView(AdminPropertyDecisionAPIView):
-    action = "request_revision"
+    decision = "request_revision"
 
 
 class AdminPropertyBlockAPIView(AdminPropertyDecisionAPIView):
-    action = "block"
+    decision = "block"
 
 
 class AdminPropertyUnblockAPIView(AdminPropertyDecisionAPIView):
-    action = "unblock"
+    decision = "unblock"
+
+
+class AdminPropertyDistrictAPIView(APIView):
+    """Add the owner's typed district to the city catalog, or link an existing one."""
+
+    permission_classes = [IsPropertyReviewer]
+
+    def post(self, request, property_id):
+        from core_apps.common.idempotency import request_key, response_headers
+        from core_apps.properties.services.district_review import resolve
+
+        serializer = AdminPropertyDistrictSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result, code, replayed = resolve(
+            property_id,
+            reviewer=request.user,
+            request_key=request_key(request),
+            auth_claims=request.auth,
+            **serializer.validated_data,
+        )
+        return Response(result, status=code, headers=response_headers(replayed))
 
 
 class AdminPropertyReceiptAPIView(APIView):

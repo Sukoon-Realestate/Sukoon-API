@@ -1,5 +1,12 @@
 from typing import Optional
+from django.utils import translation
 from django.utils.translation import get_language, gettext as _
+
+from .error_translations import (
+    AR_TO_EN_TEMPLATES,
+    EN_TO_AR_TEMPLATES,
+    translate_template,
+)
 
 
 # * Bidirectional dictionary of API response messages, error messages, choice labels, and tags
@@ -33,17 +40,16 @@ def translate_message(message: str, language: Optional[str] = None) -> str:
             return EN_TO_AR_MESSAGES[trimmed[:-1]]
         if f"{trimmed}." in EN_TO_AR_MESSAGES:
             return EN_TO_AR_MESSAGES[f"{trimmed}."]
-        # Dynamic templates e.g. "Marked 3 notifications as read."
-        if trimmed.startswith("Marked ") and " notifications as read" in trimmed:
-            import re
-
-            m = re.search(r"\d+", trimmed)
-            count = m.group() if m else ""
-            return f"تم تحديد {count} إشعارات كمقروءة."
-        # Fallback to gettext
-        translated = _(trimmed)
+        # Fallback to gettext (Django/DRF built-in messages) in the target
+        # language, even when the request did not activate it globally.
+        with translation.override(lang):
+            translated = _(trimmed)
         if translated != trimmed:
             return translated
+        # Messages with runtime values, e.g. "Marked 3 notifications as read."
+        templated = translate_template(trimmed, EN_TO_AR_TEMPLATES)
+        if templated is not None:
+            return templated
         return message
 
     else:
@@ -55,6 +61,9 @@ def translate_message(message: str, language: Optional[str] = None) -> str:
             return AR_TO_EN_MESSAGES[trimmed[:-1]]
         if f"{trimmed}." in AR_TO_EN_MESSAGES:
             return AR_TO_EN_MESSAGES[f"{trimmed}."]
+        templated = translate_template(trimmed, AR_TO_EN_TEMPLATES)
+        if templated is not None:
+            return templated
         # If it's already English or unknown, return message
         return message
 

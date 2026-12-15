@@ -29,7 +29,7 @@ export interface PayoutApproval {
 const base = '/api/v1/features/v1/operations/';
 function live() { if (!isBackendEnabled()) throw new Error('المتابعة المالية تحتاج إلى اتصال بالسجلات الفعلية.'); }
 export function money(value: PayoutMoney): string {
-  return new Intl.NumberFormat('ar-EG', { style: 'currency', currency: value.currency }).format(value.amount_minor / 10 ** value.exponent);
+  return new Intl.NumberFormat('ar-EG-u-nu-latn', { style: 'currency', currency: value.currency }).format(value.amount_minor / 10 ** value.exponent);
 }
 export const payoutStatus: Record<string, string> = {
   created: 'معتمد ولم يُرسل بعد', queued: 'بانتظار الإرسال', submitting: 'جارٍ إرسال المحاولة',

@@ -39,7 +39,7 @@ export async function fetchReportMetrics(): Promise<{
 export async function fetchReportsOverview(signal?: AbortSignal): Promise<import('./types').ReportsOverviewStats> {
   const data = await apiClient<import('./types').ReportsOverviewStats>('/api/v1/admin/reports/overview/', { signal });
   if (!data || !Number.isFinite(Date.parse(data.measured_at)) || !data.metrics ||
-      ![data.tickets, data.disputeReasons, data.bookingLog].every(Array.isArray)) throw new Error('Invalid reports overview');
+      ![data.tickets, data.disputeReasons, data.bookingLog].every(Array.isArray)) throw new Error('بيانات نظرة التقارير العامة غير صالحة.');
   return data;
 }
 

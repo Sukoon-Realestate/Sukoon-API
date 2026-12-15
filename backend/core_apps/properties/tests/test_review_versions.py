@@ -54,6 +54,28 @@ def review(listing, reviewer, action="approve", **kw):
     )
 
 
+@pytest.mark.parametrize("phone", ["", "+201001234567"])
+def test_admin_review_detail_serializes_owner_phone(
+    listing, superuser, api_client, phone
+):
+    from core_apps.profiles.models import Profile
+
+    profile, _ = Profile.objects.get_or_create(user=listing.owner)
+    profile.phone_number = phone
+    profile.save(update_fields=["phone_number"])
+    api_client.force_authenticate(user=superuser)
+
+    response = api_client.get(f"/api/v1/admin/properties/{listing.id}/")
+
+    assert response.status_code == 200
+    detail = response.json()["data"]
+    listing.refresh_from_db()
+    assert detail["id"] == str(listing.id)
+    assert detail["owner_phone"] == phone
+    assert detail["review_version"] == version(listing)
+    assert "approve" in detail["actions"]
+
+
 @pytest.mark.parametrize("kind", ["price", "photo", "caption", "delete_photo"])
 def test_changed_evidence_rejects_review_of_previous_version(listing, superuser, kind):
     image = PropertyImage.objects.create(

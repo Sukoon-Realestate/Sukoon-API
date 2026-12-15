@@ -142,6 +142,22 @@ class PropertyValidationMixin:
             )
         if "district_catalog" in attrs and district:
             attrs["district"] = district.name
+        if "district" in attrs or "district_catalog" in attrs:
+            from ....services.district_review import catalog_match, pending_after_write
+
+            text = attrs.get("district", getattr(self.instance, "district", ""))
+            if (
+                district is None
+                and "district" in attrs
+                and (match := catalog_match(city, text))
+            ):
+                # A typed name the catalog already has is that district. Only
+                # typed text links: an explicit catalog clear stays cleared.
+                attrs["district_catalog"] = district = match
+                attrs["district"] = match.name
+            attrs["district_pending_review"] = pending_after_write(
+                self.instance, district, attrs.get("district", text)
+            )
         if not self.instance:
             # A2-06: edit-only image keys have defined create semantics. Empty
             # values are ignored (nothing to retain yet); anything else is 400

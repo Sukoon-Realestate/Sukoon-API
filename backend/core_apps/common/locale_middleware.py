@@ -27,6 +27,12 @@ def is_mobile_request(request: HttpRequest) -> bool:
     return path.startswith("/api/v1/") or "/api/v1/" in path or path.startswith("/advertising/")
 
 
+def is_admin_api_request(request: HttpRequest) -> bool:
+    """The staff dashboard's API (/api/v1/admin/), not Django's own admin site."""
+    path = getattr(request, "path_info", "") or getattr(request, "path", "")
+    return path.startswith("/api/v1/admin/")
+
+
 def resolve_request_language(request: HttpRequest) -> str:
     """
     Resolves the language ('ar' or 'en') for the mobile request.
@@ -89,6 +95,8 @@ class MobileLocaleMiddleware:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
+        if is_admin_api_request(request):
+            return self._localize_admin_messages(request)
         if not is_mobile_request(request):
             return self.get_response(request)
 
@@ -103,3 +111,14 @@ class MobileLocaleMiddleware:
             return response
         finally:
             translation.deactivate()
+
+    def _localize_admin_messages(self, request: HttpRequest) -> HttpResponse:
+        # The staff dashboard asks for its display language. Only the response
+        # envelope's message text follows it: the language is not activated, so
+        # admin data (catalog labels, choices) keeps its source values.
+        language = resolve_request_language(request)
+        request.LANGUAGE_CODE = language
+        response = self.get_response(request)
+        response["Content-Language"] = language
+        patch_vary_headers(response, ["Accept-Language"])
+        return response

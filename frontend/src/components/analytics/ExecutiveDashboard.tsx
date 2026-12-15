@@ -5,6 +5,9 @@ import { Header } from '@/components/layout/Header';
 import { BarChartComponent } from '../ui/BarChartComponent';
 import { fetchExecutiveDashboardStats } from '../../lib/api/dashboard';
 import type { ExecutiveDashboardStats } from '../../lib/api/types';
+import { Activity, UsersRound } from 'lucide-react';
+import { Notice, Panel, Stat, Stats, deltaOf, formatDateTime, formatNumber } from '../admin/ui';
+
 
 export default function ExecutiveDashboard() {
   const [attempt, setAttempt] = useState(0);
@@ -20,41 +23,47 @@ export default function ExecutiveDashboard() {
     });
     return () => controller.abort();
   }, [attempt]);
-  return <div dir="rtl" className="flex-1 pb-12">
-    <Header title="لوحة التحكم التنفيذية" subtitle="مؤشرات من السجلات الحالية والنشاط المسجل خلال آخر 30 يومًا"
-      lastUpdated={data ? new Date(data.period.measured_at).toLocaleString('ar-EG') : 'لم تُحمّل البيانات'} />
-    <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <button className="rounded border px-4 py-2" disabled={!current} onClick={() => setAttempt(value => value + 1)}>{current?.error ? 'إعادة المحاولة' : 'تحديث المؤشرات'}</button>
-      {!current && <p role="status">جارٍ تحميل المؤشرات…</p>}
-      {current?.error && <p role="alert">{current.error}</p>}
+  const dist = data?.userDistribution;
+  const distRows: Array<[string, number, string]> = dist ? [
+    ['حسابات لها عقارات مدرجة', dist.landlords, 'var(--accent)'],
+    ['حسابات دون عقار مدرج', dist.tenants, 'var(--info)'],
+  ] : [];
+  return <div className="admin-page">
+    <Header title="التقرير التنفيذي" subtitle="مؤشرات من السجلات الحالية والنشاط المسجل خلال آخر 30 يومًا."
+      lastUpdated={data ? formatDateTime(data.period.measured_at) : 'لم تُحمّل البيانات'}
+      onRefresh={() => setAttempt(value => value + 1)} refreshing={!current} />
+    <main className="admin-page-body">
+      {current?.error && <Notice tone="error" role="alert" action={<button type="button" className="ui-btn ui-btn-sm" onClick={() => setAttempt(value => value + 1)}>إعادة المحاولة</button>}>{current.error}</Notice>}
+      {!current && !data && <div className="ui-stats" aria-label="جارٍ تحميل المؤشرات" role="status">{Array.from({ length: 5 }, (_, i) => <div key={i} className="ui-stat"><span className="ui-skeleton" style={{ width: '60%' }} /><span className="ui-skeleton" style={{ width: '40%', height: '1.6rem', marginTop: '.6rem' }} /></div>)}</div>}
       {data && <>
-        <section aria-label="مؤشرات الإدارة" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {data.executiveMetrics.map(metric => <dl key={metric.title} className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-5">
-            <dt className="text-sm">{metric.title}</dt><dd className="my-3 text-2xl font-bold">{metric.value}</dd>
-            <dd className="text-xs text-[var(--text-muted)]">التغير: {metric.change}</dd>
-          </dl>)}
-        </section>
-        <p className="text-sm text-[var(--text-muted)]">الفترة من {data.period.from} إلى {data.period.through} بتوقيت النظام، واليوم الحالي حتى وقت القياس. الحساب المفعّل لا يعني أنه متصل الآن، واعتماد العقار لا يثبت إتاحته للحجز.</p>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <BarChartComponent title="تسجيل الحسابات خلال الفترة" data={data.monthlyUserChartData} periodLabel="30 يومًا" />
-          <BarChartComponent title="البلاغات المسجلة خلال الفترة" data={data.reportTrendData} color="red" periodLabel="30 يومًا" />
+        <Stats label="مؤشرات الإدارة">
+          {data.executiveMetrics.map(metric => <Stat key={metric.title} label={metric.title} value={metric.value} delta={deltaOf(metric.change)} hint={deltaOf(metric.change) ? 'مقارنة بالفترة السابقة' : undefined} />)}
+        </Stats>
+        <div className="ui-grid-2">
+          <BarChartComponent title="تسجيل الحسابات" description="حسابات جديدة يوميًا خلال الفترة." data={data.monthlyUserChartData} periodLabel="30 يومًا" />
+          <BarChartComponent title="البلاغات المسجلة" description="بلاغات جديدة يوميًا خلال الفترة." data={data.reportTrendData} color="red" periodLabel="30 يومًا" />
         </div>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-5"><h2 className="mb-4 font-bold">حالة الحسابات الحالية</h2><dl className="space-y-3">
-            {[
-              ['إجمالي الحسابات', data.userDistribution.total],
-              ['حسابات لها عقارات مدرجة', data.userDistribution.landlords],
-              ['حسابات دون عقار مدرج', data.userDistribution.tenants],
-              ['حسابات موثقة الهوية', data.userDistribution.verified],
-              ['حسابات موقوفة', data.userDistribution.suspended],
-            ].map(([label, value]) => <div key={label} className="flex justify-between gap-4"><dt>{label}</dt><dd>{value.toLocaleString()}</dd></div>)}
-          </dl></section>
-          <section className="rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-5"><h2 className="mb-4 font-bold">آخر أنشطة التسجيل والعقارات والتوثيق</h2>
-            {data.executiveActivities.length === 0 ? <p>لا توجد أنشطة مسجلة.</p> : <ul className="space-y-4">
-              {data.executiveActivities.map(item => <li key={item.id} className="border-b border-[var(--divider)] pb-3"><p className="break-words">{item.title}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{item.time} · {item.role}</p></li>)}
+        <div className="ui-grid-2">
+          <Panel title="حالة الحسابات الحالية" icon={UsersRound}>
+            <div className="ui-grid" style={{ gap: '1rem' }}>
+              <div className="ui-meter" aria-hidden style={{ height: '.65rem' }}>{distRows.map(([label, value, color]) => <span key={label} style={{ width: `${dist && dist.total ? value / dist.total * 100 : 0}%`, background: color }} />)}</div>
+              <dl className="ui-kv">
+                {([
+                  ['إجمالي الحسابات', data.userDistribution.total, ''],
+                  ...distRows,
+                  ['حسابات موثقة الهوية', data.userDistribution.verified, ''],
+                  ['حسابات موقوفة', data.userDistribution.suspended, ''],
+                ] as Array<[string, number, string]>).map(([label, value, color]) => <div key={label}><dt style={{ display: 'inline-flex', alignItems: 'center', gap: '.45rem' }}>{color && <i aria-hidden style={{ width: '.6rem', height: '.6rem', borderRadius: 3, background: color }} />}{label}</dt><dd>{formatNumber(value)}</dd></div>)}
+              </dl>
+            </div>
+          </Panel>
+          <Panel title="آخر الأنشطة" icon={Activity} description="التسجيل والعقارات والتوثيق." bodyClassName="none" clip>
+            {data.executiveActivities.length === 0 ? <p className="ui-panel-body ui-help">لا توجد أنشطة مسجلة.</p> : <ul className="ui-list">
+              {data.executiveActivities.map(item => <li key={item.id}><div className="ui-list-main"><span className="ui-list-title">{item.title}</span><span className="ui-list-sub">{item.time} · {item.role}</span></div></li>)}
             </ul>}
-          </section>
+          </Panel>
         </div>
+        <p className="ui-help">الفترة من {formatDateTime(data.period.from)} إلى {formatDateTime(data.period.through)} بتوقيت النظام، واليوم الحالي حتى وقت القياس. الحساب المفعّل لا يعني أنه متصل الآن، واعتماد العقار لا يثبت إتاحته للحجز.</p>
       </>}
     </main>
   </div>;

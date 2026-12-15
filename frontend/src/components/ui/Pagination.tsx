@@ -55,74 +55,44 @@ export const Pagination: React.FC<PaginationProps> = ({
   };
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 border-t border-[var(--divider)] bg-[var(--card-bg)] text-xs font-bold text-[var(--text-muted)] rounded-b-2xl">
-      {/* Range summary */}
-      <div className="flex items-center gap-3">
+    <nav className="ui-pager" aria-label="صفحات النتائج">
+      <div className="ui-actions">
         <span>
-          عرض <span className="font-semibold text-[var(--foreground)]">{startItem}–{endItem}</span> من أصل{' '}
-          <span className="font-semibold text-[var(--foreground)]">{totalItems}</span> سجل
+          عرض <strong>{startItem}–{endItem}</strong> من أصل <strong>{totalItems}</strong> سجل
         </span>
-
         {onItemsPerPageChange && (
-          <div className="flex items-center gap-1.5 border-r border-[var(--divider)] pr-3">
+          <label className="ui-actions">
             <span>صفوف:</span>
-            <select
-              aria-label="عدد الصفوف في الصفحة"
-              value={finalItemsPerPage}
-              onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
-              className="bg-[var(--card-hover)] border border-[var(--card-border)] text-[var(--foreground)] text-xs font-bold rounded-lg px-2 py-1 cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-teal-500"
-            >
+            <select aria-label="عدد الصفوف في الصفحة" value={finalItemsPerPage} onChange={(e) => onItemsPerPageChange(Number(e.target.value))}>
               <option value={5}>5</option>
               <option value={10}>10</option>
               <option value={25}>25</option>
               <option value={50}>50</option>
             </select>
-          </div>
+          </label>
         )}
       </div>
 
-      {/* Page controls */}
-      <div className="flex items-center gap-1">
-        {/* Next page in RTL means ChevronRight */}
-        <button
-          onClick={() => onPageChange(validCurrentPage - 1)}
-          disabled={validCurrentPage <= 1}
-          className="p-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] text-[var(--foreground)] hover:bg-[var(--card-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          title="الصفحة السابقة"
-        >
+      <div className="ui-pager-pages">
+        {/* In RTL the previous page sits on the right. */}
+        <button type="button" className="is-step" onClick={() => onPageChange(validCurrentPage - 1)} disabled={validCurrentPage <= 1} title="الصفحة السابقة" aria-label="الصفحة السابقة">
           <ChevronRight className="w-4 h-4" />
         </button>
-
         {getPageNumbers().map((page, idx) => (
           <React.Fragment key={idx}>
             {typeof page === 'number' && Number.isFinite(page) ? (
-              <button
-                onClick={() => onPageChange(page)}
-                aria-current={validCurrentPage === page ? 'page' : undefined}
-                aria-label={`الصفحة ${page}`}
-                className={`w-8 h-8 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  validCurrentPage === page
-                    ? 'bg-teal-600 text-white shadow-xs '
-                    : 'bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--foreground)] hover:bg-[var(--card-hover)]'
-                }`}
-              >
+              <button type="button" onClick={() => onPageChange(page)} aria-current={validCurrentPage === page ? 'page' : undefined} aria-label={`الصفحة ${page}`}>
                 {page}
               </button>
             ) : (
-              <span className="px-1 text-[var(--text-subtle)]">...</span>
+              <span aria-hidden className="px-1">…</span>
             )}
           </React.Fragment>
         ))}
-
-        <button
-          onClick={() => onPageChange(validCurrentPage + 1)}
-          disabled={validCurrentPage >= finalTotalPages}
-          className="p-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] text-[var(--foreground)] hover:bg-[var(--card-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          title="الصفحة التالية"
-        >
+        <button type="button" className="is-step" onClick={() => onPageChange(validCurrentPage + 1)} disabled={validCurrentPage >= finalTotalPages} title="الصفحة التالية" aria-label="الصفحة التالية">
           <ChevronLeft className="w-4 h-4" />
         </button>
       </div>
-    </div>
+    </nav>
   );
 };

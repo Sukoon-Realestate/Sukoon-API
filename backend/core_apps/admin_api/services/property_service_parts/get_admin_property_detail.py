@@ -20,6 +20,7 @@ def get_admin_property_detail(property_id, *, reviewer=None):
         history,
         capabilities,
     )
+    from core_apps.properties.services.district_review import review_state
 
     found = _get_property_by_identifier(property_id)
     prop = Property.objects.select_for_update().get(pk=found.pk)
@@ -89,13 +90,14 @@ def get_admin_property_detail(property_id, *, reviewer=None):
         "owner_id": str(prop.owner.id),
         "owner_email": prop.owner.email,
         "owner_phone": (
-            getattr(prop.owner.profile, "phone_number", "")
+            str(getattr(prop.owner.profile, "phone_number", "") or "")
             if hasattr(prop.owner, "profile")
             else ""
         ),
         "governorate": prop.governorate.name if prop.governorate else "",
         "city": prop.city.name if prop.city else "",
         "district": prop.district or "",
+        "district_review": review_state(prop),
         "location": f"{prop.district}، {prop.city.name if prop.city else ''}",
         "area": f"{prop.area} م²" if prop.area is not None else "Unavailable",
         "rooms": prop.bedrooms,

@@ -4,12 +4,13 @@ import SupportInformationPanel from './SupportInformationPanel';
 import { Header } from '@/components/layout/Header';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, History, MessageSquareText, Paperclip, Send, ShieldAlert, StickyNote, UserCheck, UserCog } from 'lucide-react';
 import { apiClient } from '../../lib/api/client';
+import { Notice, Panel, SkeletonRows, StatusPill, formatDateTime } from '../admin/ui';
 import { commandSupport, downloadSupportAttachment, fetchSupportDetail, fetchSupportTeam, recoverSupport, SupportAction, SupportCommand, SupportDetail as Ticket } from '../../lib/api/support';
 
 type Pending = { key: string; action: SupportAction };
 const names: Record<SupportAction, string> = { request_evidence: 'طلب دليل', mark_evidence_conflicting: 'تسجيل تعارض', request_information: 'طلب معلومات', accept_information: 'قبول الإجابة', return_information: 'طلب تصحيح', withdraw_information: 'سحب الطلب', reply: 'إرسال الرد', resolve: 'حل الاستفسار العام', claim: 'استلام التذكرة', assign: 'إعادة الإسناد', escalate: 'تصعيد للمشرفين', note: 'حفظ ملاحظة داخلية' };
-const control = 'rounded-lg border border-[var(--card-border)] px-4 py-2 disabled:opacity-50';
 
 export default function SupportDetail({ id }: { id: string }) {
   const [ticket, setTicket] = useState<Ticket | null>(null);
@@ -79,30 +80,77 @@ export default function SupportDetail({ id }: { id: string }) {
     } catch (e) { if (live.current) setError(e instanceof Error ? e.message : 'تعذّر استرجاع النتيجة.'); }
     finally { if (live.current) setBusy(false); }
   };
-  return <>
-    <Header title={ticket ? `تذكرة ${ticket.reference}` : 'تفاصيل تذكرة الدعم'} />
-    <section dir="rtl" className="mx-auto w-full max-w-5xl space-y-5 p-4 sm:p-8">
-
-    {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-    <button className={control} disabled={busy} onClick={() => void load().catch(e => setError(e.message))}>تحديث التذكرة</button>
-    {pending && <section className="space-y-2 border rounded-xl p-4"><p>للعملية السابقة نتيجة غير مؤكدة. استعلم عنها قبل إجراء جديد.</p><button className={control} disabled={busy} onClick={() => void recover()}>استعادة نتيجة العملية الأصلية</button></section>}
-    {!ticket ? <p role="status">جارٍ تحميل التذكرة…</p> : <>
-      <section className="space-y-2 rounded-xl border p-4"><h2 className="font-bold">{ticket.subject}</h2><p>{ticket.user} · {ticket.workspace}</p><p>{ticket.status} · {ticket.escalated ? 'في متابعة المشرفين' : 'متابعة الدعم'}</p><p>المسؤول: {ticket.assignedTo || 'لم تُسند بعد'}</p>
-        {ticket.actions.claim && <button className={control} disabled={busy || !!pending} onClick={() => void send('claim')}>{names.claim}</button>}
-      </section>
-      <SupportInformationPanel requests={ticket.information_requests ?? []} actions={ticket.actions} disabled={busy || !!pending} onCommand={send} />
-      <section className="space-y-3 rounded-xl border p-4"><h2 className="text-lg font-bold">المحادثة مع المستخدم</h2>
-        {ticket.messages.map(message => <article key={message.id} className="rounded-lg border p-3 break-words"><p>{message.sender === 'user' ? 'المستخدم' : 'الدعم'} · {new Date(message.created_at).toLocaleString('ar')}</p><p className="whitespace-pre-wrap">{message.body}</p>{message.attachments.map(file => <p key={file.id}>{file.url ? <button className="underline" onClick={() => void downloadSupportAttachment(file.url, file.name).catch(e => setError(e.message))}>{file.name}</button> : file.name}</p>)}</article>)}
-        {ticket.actions.reply && <><label className="block">الرد للمستخدم<textarea className="w-full border rounded p-3" maxLength={4000} value={reply} onChange={e => setReply(e.target.value)} /></label><button className={control} disabled={busy || !!pending} onClick={() => void send('reply')}>{names.reply}</button></>}
-        {ticket.actions.resolve && <div><p>حل الاستفسار العام لا يغيّر عقدًا أو فاتورة أو حالة حيازة.</p><button className={control} disabled={busy || !!pending} onClick={() => void send('resolve')}>{names.resolve}</button></div>}
-        {!ticket.actions.reply && <p>الرد متاح للمسؤول المخوّل ما دامت التذكرة مفتوحة. راجع الإسناد والحالة الحالية.</p>}
-      </section>
-      <section className="space-y-3 rounded-xl border p-4"><h2 className="text-lg font-bold">ملاحظات الفريق الداخلية</h2><p>هذه الملاحظات منفصلة عن المحادثة ولا تُعرض للمستخدم.</p>{ticket.internal_notes.map(note => <article key={note.id} className="border rounded p-3 break-words"><p>{note.actor} · {new Date(note.created_at).toLocaleString('ar')}</p><p className="whitespace-pre-wrap">{note.body}</p></article>)}
-        {ticket.actions.note && <><label className="block">الملاحظة أو سبب الإجراء<textarea className="w-full border rounded p-3" maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label><button className={control} disabled={busy || !!pending} onClick={() => void send('note')}>{names.note}</button></>}
-        {ticket.actions.assign && <div className="flex flex-wrap gap-2"><select aria-label="المسؤول التالي" className={control} value={assignee} onChange={e => setAssignee(e.target.value)}><option value="">اختر المسؤول التالي</option>{team.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select><button className={control} disabled={busy || !!pending} onClick={() => void send('assign')}>{names.assign}</button></div>}
-        {ticket.actions.escalate && <button className={control} disabled={busy || !!pending} onClick={() => void send('escalate')}>{names.escalate}</button>}
-      </section>
-      <section className="space-y-2 rounded-xl border p-4"><h2 className="text-lg font-bold">سجل المتابعة والإسناد</h2>{ticket.transitions.map(row => <p key={row.id} className="break-words">{new Date(row.created_at).toLocaleString('ar')} · {row.actor} · {names[row.action as SupportAction] || row.action} · {row.reason}{row.assignee ? ` · ${row.assignee}` : ''}</p>)}</section>
-    </>}
-  </section></>;
+  const locked = busy || !!pending;
+  const context = Object.entries(ticket?.rental_context ?? {}).filter(([, value]) => value);
+  return <div className="admin-page">
+    <Header title={ticket ? `تذكرة ${ticket.reference}` : 'تفاصيل تذكرة الدعم'} subtitle={ticket?.subject}
+      badge={ticket ? <StatusPill value={ticket.status} /> : undefined}
+      onRefresh={() => void load().catch(e => setError(e.message))} refreshing={busy}
+      actions={ticket?.actions.claim ? <button type="button" className="ui-btn ui-btn-primary" disabled={locked} onClick={() => void send('claim')}><UserCheck aria-hidden size={16} />{names.claim}</button> : undefined} />
+    <div className="admin-page-body">
+    {error && <Notice tone="error" role="alert">{error}</Notice>}
+    {notice && <Notice tone="success" role="status">{notice}</Notice>}
+    {pending && <Notice tone="warning" title="نتيجة غير مؤكدة" action={<button type="button" className="ui-btn ui-btn-sm ui-btn-primary" disabled={busy} onClick={() => void recover()}>استعادة نتيجة العملية الأصلية</button>}>للعملية السابقة ({names[pending.action]}) نتيجة غير مؤكدة. استعلم عنها قبل إجراء جديد.</Notice>}
+    {!ticket ? (!error && <div className="ui-panel"><SkeletonRows rows={4} label="جارٍ تحميل التذكرة…" /></div>) : <div className="ui-grid-main">
+      <div className="ui-grid">
+        <Panel title="المحادثة مع المستخدم" icon={MessageSquareText} description={`${ticket.messages.length} رسالة · الرد يصل إلى المستخدم مباشرة.`} divided
+          footer={ticket.actions.reply || ticket.actions.resolve ? <div className="ui-grid" style={{ gap: '.75rem', width: '100%' }}>
+            {ticket.actions.reply && <label className="ui-field"><span className="ui-label">الرد للمستخدم <small>{reply.length}/4000</small></span><textarea className="ui-textarea" rows={3} maxLength={4000} value={reply} disabled={locked} placeholder="اكتب ردًا واضحًا يشرح الخطوة التالية…" onChange={e => setReply(e.target.value)} /></label>}
+            <div className="ui-toolbar">
+              {ticket.actions.resolve ? <p className="ui-help" style={{ maxWidth: '36ch' }}>حل الاستفسار العام لا يغيّر عقدًا أو فاتورة أو حالة حيازة.</p> : <span />}
+              <div className="ui-actions">
+                {ticket.actions.resolve && <button type="button" className="ui-btn" disabled={locked || !reply.trim()} onClick={() => void send('resolve')}><CheckCircle2 aria-hidden size={16} />{names.resolve}</button>}
+                {ticket.actions.reply && <button type="button" className="ui-btn ui-btn-primary" disabled={locked || !reply.trim()} onClick={() => void send('reply')}><Send aria-hidden size={16} />{names.reply}</button>}
+              </div>
+            </div>
+          </div> : <p className="ui-help">الرد متاح للمسؤول المخوّل ما دامت التذكرة مفتوحة. راجع الإسناد والحالة الحالية.</p>}>
+          {ticket.messages.length ? <ol className="ui-thread">{ticket.messages.map(message => <li key={message.id} className={`ui-thread-msg ${message.sender === 'user' ? '' : 'is-staff'}`}>
+            <span className="ui-thread-meta"><strong>{message.sender === 'user' ? ticket.user || 'المستخدم' : 'الدعم'}</strong><time>{formatDateTime(message.created_at)}</time></span>
+            <p>{message.body}</p>
+            {message.attachments.length > 0 && <span className="ui-thread-files">{message.attachments.map(file => file.url
+              ? <button key={file.id} type="button" className="ui-chip" onClick={() => void downloadSupportAttachment(file.url, file.name).catch(e => setError(e.message))}><Paperclip aria-hidden size={13} />{file.name}</button>
+              : <span key={file.id} className="ui-chip" aria-disabled="true"><Paperclip aria-hidden size={13} />{file.name}</span>)}</span>}
+          </li>)}</ol> : <p className="ui-help">لا توجد رسائل في هذه التذكرة بعد.</p>}
+        </Panel>
+        <SupportInformationPanel requests={ticket.information_requests ?? []} actions={ticket.actions} disabled={locked} onCommand={send} />
+      </div>
+      <div className="ui-grid">
+        <Panel title="بيانات التذكرة" divided>
+          <dl className="ui-kv">
+            <div><dt>المستخدم</dt><dd>{ticket.user}{ticket.userType ? ` · ${ticket.userType}` : ''}</dd></div>
+            <div><dt>مساحة العمل</dt><dd>{ticket.workspace || '—'}</dd></div>
+            <div><dt>الحالة</dt><dd><StatusPill value={ticket.status} /></dd></div>
+            {ticket.priority && <div><dt>الأولوية</dt><dd><StatusPill value={ticket.priority} tone={ticket.priority === 'عالي' ? 'error' : ticket.priority === 'متوسط' ? 'warning' : 'neutral'} /></dd></div>}
+            <div><dt>المتابعة</dt><dd>{ticket.escalated ? 'في متابعة المشرفين' : 'متابعة الدعم'}</dd></div>
+            <div><dt>المسؤول</dt><dd>{ticket.assignedTo || 'لم تُسند بعد'}</dd></div>
+            {context.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}
+          </dl>
+        </Panel>
+        <Panel title="ملاحظات الفريق الداخلية" icon={StickyNote} description="منفصلة عن المحادثة ولا تُعرض للمستخدم." divided>
+          <div className="ui-grid" style={{ gap: '.9rem' }}>
+            {ticket.internal_notes.length > 0 && <ol className="ui-grid" style={{ gap: '.6rem' }}>{ticket.internal_notes.map(note => <li key={note.id} className="ui-note">
+              <span className="ui-thread-meta"><strong>{note.actor}</strong><time>{formatDateTime(note.created_at)}</time></span><p>{note.body}</p>
+            </li>)}</ol>}
+            {(ticket.actions.note || ticket.actions.assign || ticket.actions.escalate) && <>
+              <label className="ui-field"><span className="ui-label">الملاحظة أو سبب الإجراء</span><textarea className="ui-textarea" rows={3} maxLength={1000} value={reason} disabled={locked} onChange={e => setReason(e.target.value)} /></label>
+              {ticket.actions.note && <button type="button" className="ui-btn" disabled={locked || !reason.trim()} onClick={() => void send('note')}><StickyNote aria-hidden size={16} />{names.note}</button>}
+              {ticket.actions.assign && <div className="ui-grid" style={{ gap: '.5rem' }}>
+                <select aria-label="المسؤول التالي" className="ui-select" value={assignee} disabled={locked} onChange={e => setAssignee(e.target.value)}><option value="">اختر المسؤول التالي</option>{team.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select>
+                <button type="button" className="ui-btn" disabled={locked || !assignee || !reason.trim()} onClick={() => void send('assign')}><UserCog aria-hidden size={16} />{names.assign}</button>
+              </div>}
+              {ticket.actions.escalate && <button type="button" className="ui-btn ui-btn-warning" disabled={locked || !reason.trim()} onClick={() => void send('escalate')}><ShieldAlert aria-hidden size={16} />{names.escalate}</button>}
+            </>}
+          </div>
+        </Panel>
+        <Panel title="سجل المتابعة والإسناد" icon={History} divided>
+          {ticket.transitions.length ? <ol className="ui-timeline">{ticket.transitions.map(row => <li key={row.id}>
+            <div className="ui-timeline-title">{names[row.action as SupportAction] || row.action}{row.assignee ? ` ← ${row.assignee}` : ''}</div>
+            {row.reason && <p style={{ fontSize: 13 }}>{row.reason}</p>}
+            <span className="ui-timeline-meta">{row.actor} · {formatDateTime(row.created_at)}</span>
+          </li>)}</ol> : <p className="ui-help">لا توجد إجراءات مسجلة بعد.</p>}
+        </Panel>
+      </div>
+    </div>}
+    </div>
+  </div>;
 }

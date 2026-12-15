@@ -203,6 +203,8 @@ export interface PropertyItem {
   city?: string;
   governorate?: string;
   district?: string;
+  /** The owner typed a district the city list lacks; it awaits the reviewer. */
+  district_pending_review?: boolean;
   bedrooms?: number;
   bathrooms?: number;
   area?: number | string;
@@ -228,6 +230,17 @@ export interface PropertyMetrics {
   rejectedToday: number;
   openReports: number;
 }
+
+/** pending: typed by the owner, not yet in the city list; unlisted: legacy free text. */
+export interface PropertyDistrictReview {
+  status: 'catalog' | 'pending' | 'unlisted' | 'none';
+  name: string;
+  district_id: string;
+  city_id: string;
+  city: string;
+}
+
+export interface CityDistrict { id: string; name: string; city_id: string; }
 
 export interface PropertyDetail {
   review_revision: number;
@@ -255,6 +268,7 @@ export interface PropertyDetail {
   governorate: string;
   city: string;
   district: string;
+  district_review?: PropertyDistrictReview;
   location: string;
   area: string;
   rooms: number;

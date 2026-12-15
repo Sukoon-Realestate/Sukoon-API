@@ -110,18 +110,37 @@ class TestMobileLocaleMiddleware:
         assert response["Content-Language"] == "en"
         assert "Accept-Language" in response["Vary"]
 
-    def test_middleware_ignores_admin_and_frontend_requests(self):
+    def test_middleware_localizes_admin_messages_without_activating_language(self):
+        from django.utils.translation import get_language
+
         rf = RequestFactory()
         req = rf.get("/api/v1/admin/dashboard/", HTTP_ACCEPT_LANGUAGE="ar")
+        seen = {}
 
         def dummy_view(request):
+            seen["language"] = get_language()
+            seen["request_language"] = request.LANGUAGE_CODE
             return HttpResponse("OK")
 
         middleware = MobileLocaleMiddleware(dummy_view)
         response = middleware(req)
 
         assert response.status_code == 200
-        assert "Content-Language" not in response
+        assert response["Content-Language"] == "ar"
+        assert seen["request_language"] == "ar"
+        # Admin data keeps source labels: only envelope messages are translated.
+        assert not (seen["language"] or "").startswith("ar")
+
+    def test_middleware_ignores_django_admin_and_frontend_requests(self):
+        rf = RequestFactory()
+
+        def dummy_view(request):
+            return HttpResponse("OK")
+
+        middleware = MobileLocaleMiddleware(dummy_view)
+        for path in ("/admin/", "/"):
+            response = middleware(rf.get(path, HTTP_ACCEPT_LANGUAGE="ar"))
+            assert "Content-Language" not in response
 
 
 class TestTranslationCatalog:

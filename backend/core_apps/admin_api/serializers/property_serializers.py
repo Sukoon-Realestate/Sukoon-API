@@ -31,6 +31,7 @@ class AdminPropertyItemSerializer(serializers.ModelSerializer):
             "imagesCount",
             "riskLevel",
             "is_verified",
+            "district_pending_review",
             "created_at",
         ]
         read_only_fields = fields
@@ -109,3 +110,21 @@ class AdminPropertyActionSerializer(serializers.Serializer):
     internal_note = serializers.CharField(
         required=False, allow_blank=True, default="", max_length=4000
     )
+
+
+class AdminPropertyDistrictSerializer(serializers.Serializer):
+    """Reviewer decision on a district the owner typed."""
+
+    expected_version = serializers.RegexField(r"^[a-f0-9]{64}$")
+    mode = serializers.ChoiceField(choices=["create", "link"])
+    name = serializers.CharField(
+        required=False, allow_blank=True, default="", max_length=100
+    )
+    district_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+
+    def validate(self, attrs):
+        if attrs["mode"] == "link" and not attrs["district_id"]:
+            raise serializers.ValidationError(
+                {"district_id": "Choose an available district in the listing's city."}
+            )
+        return attrs

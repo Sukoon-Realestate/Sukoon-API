@@ -1,216 +1,144 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from '@/components/ui/AdminLink';
 import { TableScroll } from '@/components/ui/TableScroll';
 import { Header } from '@/components/layout/Header';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { Eye, AlertTriangle, User } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardList, Hourglass, IdCard, ScanEye, XCircle } from 'lucide-react';
 import { fetchKycQueue, fetchKycMetrics } from '@/lib/api/kyc';
 import { KycRequest, KycMetrics } from '@/lib/api/types';
+import { Avatar, Badge, Empty, Notice, SearchField, SkeletonRows, Stat, Stats, StatusPill, formatNumber } from '@/components/admin/ui';
+
+type Tab = 'all' | 'pending' | 'tenants' | 'landlords';
+const isPending = (req: KycRequest) => req.status === 'pending' || req.statusDisplay === 'انتظار المراجعة';
 
 export default function KycReviewQueuePage() {
-  const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'tenants' | 'landlords'>('all');
+  const [activeTab, setActiveTab] = useState<Tab>('pending');
+  const [search, setSearch] = useState('');
   const [requests, setRequests] = useState<KycRequest[]>([]);
-  const [metrics, setMetrics] = useState<KycMetrics>({
-    pendingReview: 0,
-    acceptedToday: 0,
-    rejectedToday: 0,
-    reviewedToday: 0,
-  });
-  const [isLoading, setIsLoading] = useState(true);
+  const [metrics, setMetrics] = useState<KycMetrics | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const [loadedKey, setLoadedKey] = useState(-1);
+  const [loadError, setLoadError] = useState('');
+  const isLoading = loadedKey !== refresh;
 
   useEffect(() => {
-    async function loadData() {
-      setIsLoading(true);
-      try {
-        const [queueRes, metricsRes] = await Promise.allSettled([
-          fetchKycQueue(),
-          fetchKycMetrics(),
-        ]);
-        if (queueRes.status === 'fulfilled' && queueRes.value?.results) {
-          setRequests(queueRes.value.results);
-        } else {
-          setRequests([]);
-        }
-        if (metricsRes.status === 'fulfilled' && metricsRes.value) {
-          setMetrics(metricsRes.value);
-        }
-      } catch (err) {
-        console.error('KYC queue fetch failed:', err);
-        setRequests([]);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    loadData();
-  }, []);
+    let cancelled = false;
+    void Promise.allSettled([fetchKycQueue(), fetchKycMetrics()]).then(([queueRes, metricsRes]) => {
+      if (cancelled) return;
+      setRequests(queueRes.status === 'fulfilled' && queueRes.value?.results ? queueRes.value.results : []);
+      setMetrics(metricsRes.status === 'fulfilled' && metricsRes.value ? metricsRes.value : null);
+      setLoadError(queueRes.status === 'rejected' ? 'تعذر تحميل طلبات التوثيق. أعد المحاولة.' : metricsRes.status === 'rejected' ? 'تعذر تحميل مؤشرات اليوم؛ القائمة معروضة كما وصلت.' : '');
+      setLoadedKey(refresh);
+    });
+    return () => { cancelled = true; };
+  }, [refresh]);
 
-  const filteredRequests = requests.filter((req) => {
-    if (activeTab === 'tenants') return req.type === 'مستأجر';
-    if (activeTab === 'landlords') return req.type === 'مالك';
-    if (activeTab === 'pending') return req.status === 'pending' || req.statusDisplay === 'انتظار المراجعة';
-    return true;
-  });
+  const counts = useMemo(() => ({
+    all: requests.length,
+    pending: requests.filter(isPending).length,
+    tenants: requests.filter(r => r.type === 'مستأجر').length,
+    landlords: requests.filter(r => r.type === 'مالك').length,
+  }), [requests]);
+
+  const filteredRequests = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return requests.filter((req) => {
+      if (activeTab === 'tenants' && req.type !== 'مستأجر') return false;
+      if (activeTab === 'landlords' && req.type !== 'مالك') return false;
+      if (activeTab === 'pending' && !isPending(req)) return false;
+      return !query || req.user.toLowerCase().includes(query) || req.nationalIdMask?.includes(query);
+    });
+  }, [requests, activeTab, search]);
+
+  const tabs: Array<{ id: Tab; label: string }> = [
+    { id: 'pending', label: 'بانتظار المراجعة' },
+    { id: 'all', label: 'كل الطلبات' },
+    { id: 'tenants', label: 'مستأجرون' },
+    { id: 'landlords', label: 'ملاك' },
+  ];
+  const metric = (value?: number) => metrics ? formatNumber(value) : isLoading ? '…' : null;
 
   return (
-    <div className="flex-1 flex flex-col pb-12">
+    <div className="admin-page">
       <Header
-        title="طابور مراجعة التوثيق KYC"
-        subtitle="فحص المستندات والهويات الوطنية والتحقق من حسابات المستخدمين"
+        title="طابور توثيق الهوية"
+        subtitle="افحص بطاقات الهوية وصور التحقق، ثم اعتمد التوثيق أو ارفضه مع سبب واضح للمستخدم."
+        onRefresh={() => setRefresh(v => v + 1)}
+        refreshing={isLoading}
       />
 
-      <div className="admin-page-body min-w-0 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        {/* Top 4 Stat Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-2xl font-black text-rose-500 mb-1">
-              {metrics.rejectedToday}
+      <div className="admin-page-body">
+        {loadError && !isLoading && <Notice tone={requests.length ? 'warning' : 'error'} action={<button type="button" className="ui-btn ui-btn-sm" onClick={() => setRefresh(v => v + 1)}>إعادة المحاولة</button>}>{loadError}</Notice>}
+
+        <Stats label="مؤشرات التوثيق اليوم">
+          <Stat icon={Hourglass} label="بانتظار المراجعة" value={metric(metrics?.pendingReview)} tone={metrics?.pendingReview ? 'warning' : undefined} />
+          <Stat icon={ScanEye} label="روجع اليوم" value={metric(metrics?.reviewedToday)} />
+          <Stat icon={CheckCircle2} label="قُبل اليوم" value={metric(metrics?.acceptedToday)} tone={metrics?.acceptedToday ? 'success' : undefined} />
+          <Stat icon={XCircle} label="رُفض اليوم" value={metric(metrics?.rejectedToday)} tone={metrics?.rejectedToday ? 'error' : undefined} />
+        </Stats>
+
+        <section className="ui-panel is-clip" aria-label="طلبات التوثيق">
+          <div className="ui-toolbar">
+            <div className="ui-segmented" role="group" aria-label="تصفية الطلبات">
+              {tabs.map(tab => <button key={tab.id} type="button" aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>
+                {tab.label}{!isLoading && <span className="ui-count">{formatNumber(counts[tab.id])}</span>}
+              </button>)}
             </div>
-            <div className="text-xs font-semibold text-[var(--text-muted)]">
-              مرفوض اليوم
-            </div>
+            <SearchField value={search} onChange={setSearch} placeholder="ابحث باسم المستخدم…" label="بحث في طلبات التوثيق" />
           </div>
 
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-2xl font-black text-emerald-400 mb-1">
-              {metrics.acceptedToday}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-muted)]">
-              مقبول اليوم
-            </div>
-          </div>
-
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-2xl font-black text-blue-400 mb-1">
-              {metrics.reviewedToday}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-muted)]">
-              مراجع اليوم
-            </div>
-          </div>
-
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-[var(--shadow-card)] text-center">
-            <div className="text-2xl font-black text-amber-400 mb-1">
-              {metrics.pendingReview}
-            </div>
-            <div className="text-xs font-semibold text-[var(--text-muted)]">
-              انتظار المراجعة
-            </div>
-          </div>
-        </div>
-
-        {/* Queue Table Container */}
-        <div className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-[var(--shadow-card)] p-6 space-y-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <h3 className="font-extrabold text-white text-base">
-              قائمة طلبات التوثيق
-            </h3>
-
-            {/* Filter Tabs */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setActiveTab('all')}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'all'
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-[var(--card-hover)] text-[var(--text-muted)] hover:text-white'
-                }`}
-              >
-                كل الطلبات ({requests.length})
-              </button>
-              <button
-                onClick={() => setActiveTab('pending')}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'pending'
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-[var(--card-hover)] text-[var(--text-muted)] hover:text-white'
-                }`}
-              >
-                مُعلّق ({requests.filter((r) => r.status === 'pending').length})
-              </button>
-              <button
-                onClick={() => setActiveTab('tenants')}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'tenants'
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-[var(--card-hover)] text-[var(--text-muted)] hover:text-white'
-                }`}
-              >
-                مستأجرون
-              </button>
-              <button
-                onClick={() => setActiveTab('landlords')}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'landlords'
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-[var(--card-hover)] text-[var(--text-muted)] hover:text-white'
-                }`}
-              >
-                ملاك
-              </button>
-            </div>
-          </div>
-
-          {/* Table */}
-          <TableScroll>
-            {isLoading ? (
-              <div className="py-8 text-center text-xs text-[var(--text-muted)]">
-                جاري تحميل طلبات التوثيق من الخادم...
-              </div>
-            ) : filteredRequests.length === 0 ? (
-              <div className="py-8 text-center text-xs text-[var(--text-muted)]">
-                لا توجد طلبات توثيق مطابقة.
-              </div>
+          {isLoading ? <SkeletonRows rows={5} label="جارٍ تحميل طلبات التوثيق…" />
+            : filteredRequests.length === 0 ? (
+              <Empty
+                icon={activeTab === 'pending' && !search ? CheckCircle2 : ClipboardList}
+                title={activeTab === 'pending' && !search ? 'لا طلبات بانتظار المراجعة' : 'لا توجد طلبات مطابقة'}
+                description={activeTab === 'pending' && !search ? 'أنهيت الطابور. ستظهر الطلبات الجديدة هنا فور إرسالها.' : 'غيّر التصفية أو كلمة البحث.'}
+              />
             ) : (
-              <table className="w-full text-right border-collapse text-xs">
-                <thead>
-                  <tr className="bg-[var(--table-header-bg)] border-b border-[var(--card-border)] text-[var(--text-muted)] font-bold">
-                    <th className="py-3.5 px-4">المستخدم</th>
-                    <th className="py-3.5 px-4">النوع</th>
-                    <th className="py-3.5 px-4">البطاقة</th>
-                    <th className="py-3.5 px-4">الحالة</th>
-                    <th className="py-3.5 px-4 text-center">إجراء</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--divider)] font-medium">
-                  {filteredRequests.map((req) => (
-                    <tr
-                      key={req.id}
-                      className="hover:bg-[var(--table-row-hover)] transition-colors"
-                    >
-                      <td className="py-3.5 px-4 font-bold text-[var(--foreground)] flex items-center gap-2">
-                        <User className="w-4 h-4 text-[var(--text-subtle)]" />
-                        <span>{req.user}</span>
-                        {req.hasWarning && (
-                          <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <StatusBadge status={req.type} />
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-xs text-[var(--text-muted)] font-semibold dir-ltr text-right">
-                        {req.nationalIdMask || '–'}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <StatusBadge status={req.statusDisplay || req.status} />
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <Link
-                          href={`/kyc/review?id=${req.id}`}
-                          className="inline-flex items-center gap-1 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>مراجعة</span>
-                        </Link>
-                      </td>
+              <TableScroll label="جدول طلبات التوثيق">
+                <table className="ui-table">
+                  <thead>
+                    <tr>
+                      <th>المستخدم</th>
+                      <th>النوع</th>
+                      <th>رقم البطاقة</th>
+                      <th>الانتظار</th>
+                      <th>الحالة</th>
+                      <th className="is-actions"><span className="sr-only">إجراء</span></th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {filteredRequests.map((req) => (
+                      <tr key={req.id}>
+                        <td>
+                          <div className="ui-cell-main">
+                            <Avatar name={req.user} />
+                            <div>
+                              <Link href={`/kyc/review?id=${encodeURIComponent(req.id)}`} className="ui-cell-title">{req.user}</Link>
+                              {req.hasWarning && <span className="ui-cell-sub"><Badge tone="warning" icon={AlertTriangle}>يحتاج تدقيقًا إضافيًا</Badge></span>}
+                            </div>
+                          </div>
+                        </td>
+                        <td><StatusBadge type="userType" value={req.type} /></td>
+                        <td className="is-muted is-nowrap" dir="ltr" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{req.nationalIdMask || '—'}</td>
+                        <td className="is-muted is-nowrap">{req.waitTime || '—'}</td>
+                        <td><StatusPill value={req.statusDisplay || req.status} /></td>
+                        <td className="is-actions">
+                          <div>
+                            <Link href={`/kyc/review?id=${encodeURIComponent(req.id)}`} className={`ui-btn ui-btn-sm ${isPending(req) ? 'ui-btn-primary' : ''}`}>
+                              <IdCard aria-hidden size={15} />{isPending(req) ? 'مراجعة' : 'عرض'}
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableScroll>
             )}
-          </TableScroll>
-        </div>
+        </section>
       </div>
     </div>
   );

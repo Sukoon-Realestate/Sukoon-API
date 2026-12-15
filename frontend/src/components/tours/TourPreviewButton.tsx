@@ -59,5 +59,5 @@ export function TourPreviewButton({ item, context }: { item: TourReview; context
       popup.close(); if (!closed) setMessage(error instanceof Error ? error.message : 'تعذّر فتح المعاينة.');
     } finally { if (!closed) setBusy(false); }
   }
-  return <div className="space-y-2"><button type="button" disabled={busy} onClick={() => void open()} className="rounded border px-4 py-2">فتح المعاينة الخاصة</button><p role="status">{message}</p></div>;
+  return <div style={{ display: 'grid', justifyItems: 'end', gap: '.35rem', maxWidth: '18rem' }}><button type="button" disabled={busy} onClick={() => void open()} className="ui-btn ui-btn-sm">{busy && <span className="ui-spin" aria-hidden />}فتح المعاينة الخاصة</button><p role="status" className="ui-help" style={{ textAlign: 'end' }}>{message}</p></div>;
 }

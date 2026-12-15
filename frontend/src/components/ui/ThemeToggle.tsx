@@ -5,8 +5,8 @@ import { useTheme } from '@/context/ThemeContext';
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
-  return <button type="button" onClick={toggleTheme} className="flex min-h-12 min-w-12 items-center justify-center rounded-lg hover:bg-[var(--card-hover)]" aria-label="تبديل المظهر الفاتح والداكن">
-    <Sun size={20} className="hidden dark:block" aria-hidden /><Moon size={20} className="dark:hidden" aria-hidden />
-    <span className="sr-only">{theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'}</span>
+  const label = theme === 'dark' ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الداكن';
+  return <button type="button" onClick={toggleTheme} className="admin-icon-btn" aria-label={label} title={label}>
+    <Sun size={19} className="hidden dark:block" aria-hidden /><Moon size={19} className="dark:hidden" aria-hidden />
   </button>;
 }

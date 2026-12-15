@@ -108,17 +108,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     else if (isAuthenticated && pathname === '/login') router.push(adminPath('/'));
   }, [isLoading, restoreError, isAuthenticated, pathname, router, user?.role, isPasswordReset]);
   return <AuthContext.Provider value={{ isAuthenticated, user, login, loginDemo, logout, isLoading }}>
-    {!isBackendEnabled() && <div role="status">DEMO — simulated records; no live commands.</div>}
-    {isPasswordReset ? children : restoreError ? <div role="alert" className="m-auto p-6">
-      <p>تعذّر تأكيد جلسة الإدارة. أعد المحاولة عند عودة الاتصال.</p>
-      <button type="button" onClick={() => { setIsLoading(true); setRestoreError(false); setRestoreAttempt(value => value + 1); }}>إعادة المحاولة</button>
-      <button type="button" onClick={() => { clearStoredAuth(); setRestoreError(false); setUser(null); router.push(adminPath('/login')); }}>العودة لتسجيل الدخول</button>
+    {!isBackendEnabled() && <div role="status" className="admin-demo-flag" dir="rtl" title="بيانات محاكاة، ولا تُنفَّذ أوامر حقيقية">عرض تجريبي · بيانات محاكاة</div>}
+    {isPasswordReset ? children : restoreError ? <div role="alert" className="admin-state" dir="rtl">
+      <span className="ui-empty-symbol is-error"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg></span>
+      <h1>تعذّر تأكيد جلسة الإدارة</h1>
+      <p>لم نتمكن من الوصول إلى الخادم للتحقق من جلستك. أعد المحاولة عند عودة الاتصال.</p>
+      <div className="ui-actions">
+        <button type="button" className="ui-btn ui-btn-primary" onClick={() => { setIsLoading(true); setRestoreError(false); setRestoreAttempt(value => value + 1); }}>إعادة المحاولة</button>
+        <button type="button" className="ui-btn" onClick={() => { clearStoredAuth(); setRestoreError(false); setUser(null); router.push(adminPath('/login')); }}>العودة لتسجيل الدخول</button>
+      </div>
     </div> : !isLoading && isAuthenticated && pathname !== '/login' && !canOpenAdminPath(user?.allowedPaths, pathname)
-      ? <div role="alert" className="m-auto max-w-xl space-y-4 p-6" dir="rtl">
-        <p>هذا القسم غير متاح لصلاحيات حسابك الحالية.</p>
-        <button className="rounded border px-4 py-3" onClick={() => router.push(adminPath(user?.allowedPaths.includes('/') ? '/' : '/security'))}>العودة إلى المساحة المخولة</button>
-        <button className="rounded border px-4 py-3" onClick={() => void logout()}>تسجيل الخروج</button>
+      ? <div role="alert" className="admin-state" dir="rtl">
+        <span className="ui-empty-symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span>
+        <h1>هذا القسم خارج صلاحياتك</h1>
+        <p>حسابك الحالي لا يملك صلاحية فتح هذا القسم. إن كنت تحتاجه، اطلب الصلاحية من مالك النظام.</p>
+        <div className="ui-actions">
+          <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push(adminPath(user?.allowedPaths.includes('/') ? '/' : '/security'))}>العودة إلى المساحة المخولة</button>
+          <button type="button" className="ui-btn" onClick={() => void logout()}>تسجيل الخروج</button>
+        </div>
       </div> : !isLoading && (isAuthenticated || pathname === '/login') ? children
-      : <div role="status" className="m-auto p-6">جاري التحقق من جلسة الإدارة…</div>}
+      : <div role="status" className="admin-state" dir="rtl"><span className="ui-skeleton" style={{ width: '2.5rem', height: '2.5rem', borderRadius: '50%' }} aria-hidden /><p>جاري التحقق من جلسة الإدارة…</p></div>}
   </AuthContext.Provider>;
 };

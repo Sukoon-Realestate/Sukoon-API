@@ -6,7 +6,7 @@ export async function fetchDashboardStats(signal?: AbortSignal): Promise<Dashboa
   if (!result || !Number.isFinite(Date.parse(result.period?.measured_at)) ||
       !Number.isFinite(Date.parse(result.period?.from)) || !Number.isFinite(Date.parse(result.period?.through)) ||
       ![result.metrics, result.chart_data, result.recent_activities].every(Array.isArray) || !result.user_distribution) {
-    throw new Error('Invalid dashboard response');
+    throw new Error('بيانات لوحة التحكم غير صالحة.');
   }
   return result;
 }
@@ -15,6 +15,6 @@ export async function fetchExecutiveDashboardStats(signal?: AbortSignal): Promis
   const result = await apiClient<ExecutiveDashboardStats>('/api/v1/admin/dashboard/executive/', { signal });
   if (!result || !Number.isFinite(Date.parse(result.period?.measured_at)) ||
     ![result.executiveMetrics, result.monthlyUserChartData, result.reportTrendData, result.executiveActivities].every(Array.isArray) ||
-    !result.userDistribution) throw new Error('Invalid executive dashboard response');
+    !result.userDistribution) throw new Error('بيانات لوحة الإدارة التنفيذية غير صالحة.');
   return result;
 }
