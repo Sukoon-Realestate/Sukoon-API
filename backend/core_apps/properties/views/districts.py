@@ -1,5 +1,6 @@
 """Public, city-scoped maintained district choices."""
 
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, serializers
 from core_apps.common.renderers import GenericJsonRenderer
@@ -30,9 +31,18 @@ class DistrictListAPIView(generics.ListAPIView):
 
     def get_queryset(self):
         city = get_object_or_404(City, id=self.kwargs["city_id"])
-        return District.objects.filter(
+        districts = District.objects.filter(
             city=city,
             is_active=True,
             city__is_active=True,
             city__governorate__is_active=True,
         ).select_related("city")
+        # ``search`` narrows the list while an owner types a district name.
+        search = " ".join(self.request.query_params.get("search", "").split())[:100]
+        if search:
+            districts = districts.filter(
+                Q(name__icontains=search)
+                | Q(name_ar__icontains=search)
+                | Q(name_en__icontains=search)
+            )
+        return districts

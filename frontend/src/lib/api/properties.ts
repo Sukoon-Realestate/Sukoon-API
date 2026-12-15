@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import { PropertyItem, PropertyMetrics, PropertyDetail, PaginatedResponse } from './types';
+import { CityDistrict, PropertyItem, PropertyMetrics, PropertyDetail, PaginatedResponse } from './types';
 
 export interface FetchPropertiesParams {
   [key: string]: string | number | boolean | null | undefined;
@@ -35,6 +35,22 @@ export function moderateProperty(id: string, action: PropertyDecision, body: Pro
     method: 'POST', body, headers: { 'Idempotency-Key': key },
   });
 }
+export interface PropertyDistrictCommand {
+  expected_version: string;
+  mode: 'create' | 'link';
+  name?: string;
+  district_id?: string;
+}
+/** Adds the owner's typed district to the city list, or links an existing one. */
+export const resolvePropertyDistrict = (id: string, body: PropertyDistrictCommand, key: string) =>
+  apiClient<{property_id: string; district_id: string; district: string; created: boolean; version: string}>(
+    `/api/v1/admin/properties/${encodeURIComponent(id)}/district/`,
+    { method: 'POST', body, headers: { 'Idempotency-Key': key } },
+  );
+export const searchCityDistricts = (cityId: string, search: string, signal?: AbortSignal) =>
+  apiClient<PaginatedResponse<CityDistrict>>(`/api/v1/properties/cities/${encodeURIComponent(cityId)}/districts/`, {
+    params: { search, page_size: 20 }, signal,
+  });
 export const recoverPropertyReview = (id: string, key: string, close = false) => apiClient<{
   status: 'confirmed' | 'unknown' | 'pending' | 'absent_final';
 }>(`/api/v1/admin/properties/${encodeURIComponent(id)}/receipts/${encodeURIComponent(key)}/`, close ? { method: 'POST' } : {});

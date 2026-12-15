@@ -7,7 +7,7 @@ import { fetchPushCampaigns, fetchCampaignAudiences, previewCampaign, changeCamp
 import { isBackendEnabled } from '../../lib/api/config';
 import { PushCampaign } from '../../lib/api/types';
 import { ApiError } from '../../lib/api/client';
-import { BellRing, History, Megaphone, RotateCcw, Send, Users, XCircle } from 'lucide-react';
+import { BellRing, History, Megaphone, Plus, Send, Users, XCircle } from 'lucide-react';
 import { Empty, Notice, Panel, StatusPill } from '../admin/ui';
 
 type Audience = 'all' | 'tenants' | 'landlords' | 'verified' | 'students' | 'companies';
@@ -153,7 +153,7 @@ function CampaignEditor({owner, canOperate}: {owner?: string; canOperate: boolea
       subtitle="اكتب الإشعار، عاين الجمهور المؤهل، ثم أكّد الإرسال وتابع نتيجة التسليم."
       onRefresh={() => void refresh()}
       refreshing={busy}
-      actions={<button type="button" className="ui-btn" disabled={loading || busy || unknown || journalError} onClick={reset}><RotateCcw aria-hidden size={16} />حملة جديدة</button>}
+      actions={<button type="button" className="ui-btn" disabled={loading || busy || unknown || journalError} onClick={reset}><Plus aria-hidden size={16} />حملة جديدة</button>}
     />
     <div className="admin-page-body">
       {loading && <Notice tone="info" role="status">جارٍ تحميل الحملات واستعادة العملية السابقة…</Notice>}

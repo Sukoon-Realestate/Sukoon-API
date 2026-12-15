@@ -158,7 +158,7 @@ export default function PropertiesManagementPage() {
                         <td>{prop.owner || prop.owner_name ? <span className="ui-cell-title">{prop.owner || prop.owner_name}</span> : <span className="is-muted">—</span>}</td>
                         <td><span className="ui-badge is-neutral">{prop.type || prop.property_type || '—'}</span></td>
                         <td><StatusPill value={prop.status} label={STATUS_LABELS[prop.status]} /></td>
-                        <td className="is-num is-nowrap">{typeof prop.price === 'number' ? formatNumber(prop.price) : prop.price || '—'}</td>
+                        <td className="is-num is-nowrap">{typeof prop.price === 'number' ? `${formatNumber(prop.price)} ج` : prop.price || '—'}</td>
                         <td className="is-num is-muted">{formatNumber(prop.views ?? 0)}</td>
                         <td className="is-actions">
                           <div>

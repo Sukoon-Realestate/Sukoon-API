@@ -64,7 +64,7 @@ export function StaffIdentitySetup({ enabled }: { enabled: boolean }) {
       <div className="ui-actions"><button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" disabled={busy} onClick={() => {
         setBusy(true); setError('');
         void refresh().catch(failure => setError(failure instanceof Error ? failure.message : 'تعذّر التحديث.')).finally(() => setBusy(false));
-      }}>تحديث حالات الموظفين</button></div>
+      }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></svg>تحديث الحالات</button></div>
     </div>
     <div className="ui-panel-body ui-grid" style={{ gap: '.9rem' }}>
     {!enabled && <p role="status" className="ui-notice is-warning">أكمل إعداد عامل حسابك وارفع مانع الإجراءات الحساسة من مساره قبل توثيق موظف آخر.</p>}

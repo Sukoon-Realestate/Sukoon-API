@@ -288,10 +288,9 @@ export async function handleMockRequest<T = unknown>(
       );
     }
 
-    if (params.property_type && params.property_type !== 'all') {
-      filtered = filtered.filter(
-        (p) => p.type === params.property_type || p.property_type === params.property_type
-      );
+    const kind = params.property_type_id ?? params.property_type;
+    if (kind && kind !== 'all') {
+      filtered = filtered.filter((p) => p.type === kind || p.property_type === kind);
     }
 
     if (params.status && params.status !== 'all') {
@@ -488,8 +487,11 @@ export async function handleMockRequest<T = unknown>(
   if (cleanPath === '/api/v1/admin/reports') {
     let filtered = reportsData.reports;
 
+    if (params.id) filtered = filtered.filter((r) => r.id === params.id);
     if (params.status && params.status !== 'all') {
-      filtered = filtered.filter((r) => r.status === params.status);
+      const REPORT_STATUS: Record<string, string> = { active: 'نشط', suspended: 'موقوف مؤقتاً', banned: 'محظور نهائياً' };
+      const wanted = REPORT_STATUS[String(params.status)] ?? String(params.status);
+      filtered = filtered.filter((r) => r.status === wanted);
     }
 
     if (params.automation_level && params.automation_level !== 'all') {

@@ -203,6 +203,7 @@ def recoverable_operation(operation):
         (
             "property.update:",
             "property.moderate:",
+            "property.district:",
             "viewing.command:",
             "account.closure.",
             "content.edit:",

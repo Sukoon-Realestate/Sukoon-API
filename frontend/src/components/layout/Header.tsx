@@ -14,6 +14,7 @@ import { findAdminItem } from '../../lib/admin-navigation';
 import { canOpenAdminPath } from '../../lib/admin-access';
 import { fetchAdminFollowups } from '../../lib/api/followups';
 import { initial, roleLabel } from '../admin/ui';
+import { isBackendEnabled } from '../../lib/api/config';
 
 interface HeaderProps {
   title: string;
@@ -84,6 +85,7 @@ export function Header({ title, subtitle, lastUpdated, actions, onRefresh, refre
         </nav>
       </div>
       <div className="admin-topbar-end">
+        {!isBackendEnabled() && <span className="admin-demo-chip" title="بيانات محاكاة، ولا تُنفَّذ أوامر حقيقية"><span className="admin-demo-chip-lead">عرض </span>تجريبي</span>}
         <button type="button" className="admin-search-trigger" onClick={() => setShowSearch(true)} aria-label="البحث في أقسام الإدارة" aria-keyshortcuts="Control+K Meta+K">
           <Search aria-hidden size={16} /><span>ابحث أو انتقل إلى قسم…</span><kbd className="admin-kbd">⌘K</kbd>
         </button>

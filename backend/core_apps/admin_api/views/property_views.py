@@ -8,6 +8,9 @@ from core_apps.admin_api.serializers import (
     AdminPropertyItemSerializer,
     AdminPropertyActionSerializer,
 )
+from core_apps.admin_api.serializers.property_serializers import (
+    AdminPropertyDistrictSerializer,
+)
 from core_apps.admin_api.services import (
     get_admin_properties_queryset,
     get_admin_property_metrics,
@@ -104,6 +107,27 @@ class AdminPropertyBlockAPIView(AdminPropertyDecisionAPIView):
 
 class AdminPropertyUnblockAPIView(AdminPropertyDecisionAPIView):
     decision = "unblock"
+
+
+class AdminPropertyDistrictAPIView(APIView):
+    """Add the owner's typed district to the city catalog, or link an existing one."""
+
+    permission_classes = [IsPropertyReviewer]
+
+    def post(self, request, property_id):
+        from core_apps.common.idempotency import request_key, response_headers
+        from core_apps.properties.services.district_review import resolve
+
+        serializer = AdminPropertyDistrictSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result, code, replayed = resolve(
+            property_id,
+            reviewer=request.user,
+            request_key=request_key(request),
+            auth_claims=request.auth,
+            **serializer.validated_data,
+        )
+        return Response(result, status=code, headers=response_headers(replayed))
 
 
 class AdminPropertyReceiptAPIView(APIView):

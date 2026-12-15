@@ -14,7 +14,7 @@ const TONES: Record<ActivityItem['iconType'], string> = { check: '', alert: 'is-
 
 export const ActivityFeed: React.FC<ActivityFeedProps> = ({ activities, showViewAll = true, title = 'آخر الأنشطة المسجلة' }) => (
   <section className="ui-panel" aria-label={title}>
-    <div className="ui-panel-head is-divided">
+    <div className="ui-panel-head is-divided is-inline">
       <div><h2 className="ui-panel-title"><History aria-hidden size={18} />{title}</h2></div>
       {showViewAll && <Link href="/system/logs" className="ui-btn ui-btn-text ui-btn-sm">سجل التدقيق<ArrowLeft aria-hidden size={14} /></Link>}
     </div>

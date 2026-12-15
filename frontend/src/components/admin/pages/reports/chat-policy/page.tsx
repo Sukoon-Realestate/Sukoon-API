@@ -66,12 +66,13 @@ export default function ChatPolicyPage() {
       {error && <Notice tone="error" role="alert">{error}</Notice>}
       <div className="ui-grid-side">
         <Panel title="الحالات" icon={MessageSquareWarning} bodyClassName="none" clip aria-label="قائمة المراجعات"
-          footer={<nav className="ui-pager" aria-label="صفحات الحالات"><span>الصفحة <strong>{page}</strong></span><div className="ui-actions">
+          footer={page === 1 && !more ? undefined : <nav className="ui-pager" aria-label="صفحات الحالات"><span>الصفحة <strong>{page}</strong></span><div className="ui-actions">
             <button type="button" className="ui-btn ui-btn-sm" disabled={busy || listLoading || Boolean(pending) || page === 1} onClick={() => setPage(page - 1)}>السابق</button>
             <button type="button" className="ui-btn ui-btn-sm" disabled={busy || listLoading || Boolean(pending) || !more} onClick={() => setPage(page + 1)}>التالي</button>
           </div></nav>}>
           {listLoading ? <SkeletonRows rows={4} label="جارٍ تحميل المراجعات…" />
-            : !error && items.length === 0 ? <Empty icon={MessageSquareWarning} title="لا توجد حالات" description="لا توجد محادثات بانتظار المراجعة." />
+            : items.length === 0 ? (error ? <Empty tone="error" icon={MessageSquareWarning} title="القائمة غير متاحة" description="أعد التحميل بعد عودة الاتصال." />
+              : <Empty icon={MessageSquareWarning} title="لا توجد حالات" description="لا توجد محادثات بانتظار المراجعة." />)
             : <div className="ui-list" role="list">{items.map(item => <div key={item.id} role="listitem" style={{ padding: 0 }}>
               <button type="button" className="ui-select-row" aria-pressed={selected?.id === item.id} disabled={busy || listLoading || (Boolean(pending) && selected?.id !== item.id)} onClick={() => void open(item.id)}>
                 <span className="ui-list-title" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.35rem' }}>

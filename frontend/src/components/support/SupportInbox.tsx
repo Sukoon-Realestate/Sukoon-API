@@ -7,7 +7,7 @@ import Link from '@/components/ui/AdminLink';
 import { Pagination } from '@/components/ui/Pagination';
 import { TableScroll } from '@/components/ui/TableScroll';
 import { ArrowUpRight, CheckCircle2, Clock3, Inbox, LifeBuoy, Timer } from 'lucide-react';
-import { Avatar, Empty, Notice, SkeletonRows, Stat, Stats, StatusPill, formatNumber } from '@/components/admin/ui';
+import { Avatar, Empty, Notice, SkeletonRows, Stat, Stats, StatusPill, countLabel, durationLabel, formatNumber } from '@/components/admin/ui';
 import { fetchSupportMetrics, fetchSupportTickets } from '../../lib/api/support';
 import { SupportMetrics, SupportTicket } from '../../lib/api/types';
 
@@ -57,7 +57,7 @@ export default function SupportInbox() {
         <Stat icon={Inbox} label="مفتوحة" value={showMetric(metrics?.openTickets)} tone={metrics?.openTickets ? 'info' : undefined} hint="بانتظار أول رد أو إسناد" />
         <Stat icon={Clock3} label="قيد المعالجة" value={showMetric(metrics?.inProgress)} tone={metrics?.inProgress ? 'warning' : undefined} />
         <Stat icon={CheckCircle2} label="محلولة اليوم" value={showMetric(metrics?.solvedToday)} tone={metrics?.solvedToday ? 'success' : undefined} />
-        <Stat icon={Timer} label="متوسط مدة الحل" value={showMetric(metrics?.avgResolutionTime)} hint="حسب التذاكر المغلقة المسجلة" />
+        <Stat icon={Timer} label="متوسط مدة الحل" value={showMetric(durationLabel(metrics?.avgResolutionTime))} hint="حسب التذاكر المغلقة المسجلة" />
       </Stats>
 
       <section className="ui-panel is-clip" aria-label="قائمة التذاكر" aria-busy={busy}>
@@ -66,7 +66,7 @@ export default function SupportInbox() {
             {TABS.map(([value, label]) => <button type="button" aria-pressed={tab === value} key={value} disabled={busy && tab !== value}
               onClick={() => { setTab(value); setPage(1); }}>{label}</button>)}
           </nav>
-          {!busy && !error && <span className="admin-page-meta">{formatNumber(count)} تذكرة</span>}
+          {!busy && !error && <span className="admin-page-meta">{count === 0 ? 'لا توجد تذاكر' : countLabel(count, { one: 'تذكرة واحدة', two: 'تذكرتان', few: 'تذاكر', many: 'تذكرة' })}</span>}
         </div>
 
         {busy ? <SkeletonRows rows={6} label="جارٍ تحميل التذاكر…" />

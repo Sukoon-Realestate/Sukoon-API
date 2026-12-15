@@ -16,6 +16,7 @@ import { Empty, Notice, SkeletonRows, Stat, Stats, StatusPill, formatNumber } fr
 
 type Tab = 'all' | 'texts' | 'images';
 const RISK_ORDER: Record<string, number> = { 'عالي': 0, 'متوسط': 1, 'منخفض': 2 };
+const RISK_LABEL: Record<string, string> = { 'عالي': 'خطورة عالية', 'متوسط': 'خطورة متوسطة', 'منخفض': 'خطورة منخفضة' };
 
 export default function ContentModerationPage() {
   const [activeTab, setActiveTab] = useState<Tab>('all');
@@ -102,7 +103,7 @@ export default function ContentModerationPage() {
                     <span className="ui-list-title">{item.title}</span>
                     <span className="ui-list-sub">{item.type} · {item.reason}</span>
                   </div>
-                  <StatusPill value={item.riskLevel} label={`خطورة ${item.riskLevel}`} />
+                  <StatusPill value={item.riskLevel} label={RISK_LABEL[item.riskLevel] ?? `خطورة ${item.riskLevel}`} />
                   <div className="ui-actions">
                     <Link href={propertyId ? `/properties/review?id=${encodeURIComponent(propertyId)}` : '/properties/review'} className="ui-btn ui-btn-sm">
                       <Eye aria-hidden size={15} />مراجعة العقار

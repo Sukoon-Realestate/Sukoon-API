@@ -76,6 +76,21 @@ export function formatNumber(value: number | null | undefined) {
   return typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString('ar-EG-u-nu-latn') : '—';
 }
 
+/** The API reports durations as "4.2h"; show the Arabic unit instead of a Latin suffix. */
+export function durationLabel(value?: string | null): string | undefined {
+  if (!value) return undefined;
+  const hours = /^(\d+(?:\.\d+)?)\s*h$/i.exec(value.trim());
+  return hours ? `${hours[1]} ساعة` : value;
+}
+
+/** Arabic counted noun: 1 → واحدة/واحد form, 2 → dual, 3–10 → plural, otherwise singular accusative. */
+export function countLabel(value: number, forms: { one: string; two: string; few: string; many: string }) {
+  if (value === 1) return forms.one;
+  if (value === 2) return forms.two;
+  const n = formatNumber(value);
+  return value % 100 >= 3 && value % 100 <= 10 ? `${n} ${forms.few}` : `${n} ${forms.many}`;
+}
+
 /** Value that settles after the user stops typing, so search does not query on every key. */
 export function useDebouncedValue<T>(value: T, delay = 300) {
   const [settled, setSettled] = useState(value);

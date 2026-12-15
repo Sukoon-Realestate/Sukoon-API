@@ -17,6 +17,17 @@ interface BarChartProps {
 }
 
 const format = (value: number) => value.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 });
+const compact = new Intl.NumberFormat('ar-EG-u-nu-latn', { notation: 'compact', maximumFractionDigits: 1 });
+
+/** Rounds the axis up so its four gridline steps land on readable numbers (30, 120, 75 ألف) instead of 27.5 or 186,375. */
+function niceScale(max: number) {
+  if (max <= 0) return { top: 4, step: 1 };
+  const raw = max / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10].map(f => f * magnitude).find(candidate => candidate >= raw) ?? raw;
+  const rounded = magnitude >= 1 ? Math.ceil(step) : step;
+  return { top: rounded * 4, step: rounded };
+}
 
 /** Design-map bar chart: sage columns, accent for the current/hovered column, real labels only. */
 export const BarChartComponent: React.FC<BarChartProps> = ({
@@ -28,13 +39,16 @@ export const BarChartComponent: React.FC<BarChartProps> = ({
 }) => {
   const values = data.map((d) => (Number.isFinite(d.value) ? d.value : 0));
   const maxValue = Math.max(...values, 0);
-  const scale = maxValue > 0 ? maxValue : 1;
+  const { top: scale, step } = niceScale(maxValue);
   const totalValue = values.reduce((acc, curr) => acc + curr, 0);
   const avgValue = format(totalValue / (data.length || 1));
-  const ticks = [maxValue, maxValue * 0.75, maxValue * 0.5, maxValue * 0.25, 0].map((tick) => format(Math.round(tick)));
+  const tickText = (value: number) => (scale >= 10_000 ? compact.format(value) : format(value));
+  const ticks = [4, 3, 2, 1, 0].map((n) => tickText(n * step));
   const label = (item: ChartBarData, idx: number) => String(item.label ?? item.day ?? idx + 1);
   const labelEvery = Math.max(1, Math.ceil(data.length / 8));
   const lastIndex = data.length - 1;
+  // The last column is always labelled, so a periodic label too close to it is dropped to avoid "29 30".
+  const showLabel = (idx: number) => idx === lastIndex || (idx % labelEvery === 0 && lastIndex - idx >= Math.ceil(labelEvery / 2));
 
   return (
     <section className="ui-panel" aria-label={title}>
@@ -70,14 +84,14 @@ export const BarChartComponent: React.FC<BarChartProps> = ({
             })}
           </div>
           <div className="ui-chart-labels" aria-hidden>
-            {data.map((item, idx) => <span key={idx}>{idx % labelEvery === 0 || idx === lastIndex ? label(item, idx) : ''}</span>)}
+            {data.map((item, idx) => <span key={idx}>{showLabel(idx) ? label(item, idx) : ''}</span>)}
           </div>
         </div>
       )}
 
       <div className="ui-panel-foot">
         <span>{data.length ? `${label(data[0], 0)} — ${label(data[lastIndex], lastIndex)}` : 'لا توجد فترة'}</span>
-        <strong className="tabular" style={{ color: 'var(--text)' }}>{`الإجمالي: ${totalValue.toLocaleString()}`}</strong>
+        <strong className="tabular" style={{ color: 'var(--text)' }}>{`الإجمالي: ${format(totalValue)}`}</strong>
       </div>
     </section>
   );

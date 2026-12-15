@@ -6,7 +6,33 @@
     "rejected": 79,
     "openReports": 31,
     "rejectedToday": 12,
-    "acceptedToday": 89
+    "acceptedToday": 89,
+    "propertyTypes": [
+      {
+        "id": "apartment",
+        "name": "شقة",
+        "is_active": true,
+        "revision": 1
+      },
+      {
+        "id": "studio",
+        "name": "ستوديو",
+        "is_active": true,
+        "revision": 1
+      },
+      {
+        "id": "room",
+        "name": "غرفة",
+        "is_active": true,
+        "revision": 1
+      },
+      {
+        "id": "villa",
+        "name": "فيلا",
+        "is_active": true,
+        "revision": 1
+      }
+    ]
   },
   "properties": [
     {
@@ -29,7 +55,10 @@
       "bathrooms": 2,
       "is_verified": true,
       "createdDate": "1 مايو 2025",
-      "lastUpdated": "اليوم"
+      "lastUpdated": "اليوم",
+      "location": "مدينة نصر، القاهرة",
+      "city": "مدينة نصر",
+      "district": "المنطقة الأولى"
     },
     {
       "id": "prop-2",
@@ -51,7 +80,10 @@
       "bathrooms": 1,
       "is_verified": false,
       "createdDate": "10 سبتمبر 2026",
-      "lastUpdated": "منذ ساعة"
+      "lastUpdated": "منذ ساعة",
+      "location": "التجمع الخامس، القاهرة الجديدة",
+      "city": "القاهرة الجديدة",
+      "district": "التجمع الخامس"
     },
     {
       "id": "prop-3",
@@ -73,7 +105,10 @@
       "bathrooms": 1,
       "is_verified": true,
       "createdDate": "15 أغسطس 2026",
-      "lastUpdated": "أمس"
+      "lastUpdated": "أمس",
+      "location": "دجلة، المعادي",
+      "city": "المعادي",
+      "district": "دجلة"
     },
     {
       "id": "prop-4",
@@ -95,7 +130,10 @@
       "bathrooms": 4,
       "is_verified": false,
       "createdDate": "12 سبتمبر 2026",
-      "lastUpdated": "منذ 3 أيام"
+      "lastUpdated": "منذ 3 أيام",
+      "location": "مدينة الشروق، القاهرة",
+      "city": "مدينة الشروق",
+      "district": "الحي الثاني"
     }
   ],
   "details": {

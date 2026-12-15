@@ -307,12 +307,16 @@
 .admin-topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; padding: .5rem 2rem; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: saturate(1.2) blur(8px); border-bottom: 1px solid var(--line); }
 .admin-topbar-start { display: flex; align-items: center; gap: .5rem; min-width: 0; flex: 1; }
 .admin-topbar-end { display: flex; align-items: center; gap: .25rem; flex-shrink: 0; }
-.admin-crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; min-width: 0; font-size: 13px; color: var(--muted); }
+.admin-crumbs { display: flex; align-items: center; flex-wrap: nowrap; gap: .45rem; min-width: 0; font-size: 13px; color: var(--muted); }
+/* When space runs out the parent levels give way first; the current page keeps its name. */
+.admin-crumbs > * { flex-shrink: 0; white-space: nowrap; }
+.admin-crumbs > a, .admin-crumbs > span:not([aria-current]) { flex-shrink: 1; min-width: 1.75rem; overflow: hidden; text-overflow: ellipsis; }
+.admin-crumbs > [aria-current] { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
 .admin-crumbs a { color: var(--muted); text-decoration: none; }
 .admin-crumbs a:hover { color: var(--accent); }
 .admin-crumbs [aria-current] { color: var(--text); font-weight: 600; }
 .admin-crumbs svg { opacity: .6; }
-.admin-search-trigger { display: flex; align-items: center; gap: .6rem; width: min(22rem, 34vw); min-height: 2.5rem; padding: .45rem .8rem; margin-inline-end: .5rem; border-radius: 12px; border: 1px solid var(--line); background: var(--canvas); color: var(--muted); font-size: 13px; }
+.admin-search-trigger { display: flex; align-items: center; gap: .6rem; width: min(20rem, 26vw); min-height: 2.5rem; padding: .45rem .8rem; margin-inline-end: .5rem; border-radius: 12px; border: 1px solid var(--line); background: var(--canvas); color: var(--muted); font-size: 13px; }
 .admin-search-trigger:hover { border-color: var(--field-line); color: var(--text); }
 .admin-search-trigger > span { flex: 1; text-align: start; }
 .admin-kbd { display: inline-flex; align-items: center; gap: .15rem; padding: .05rem .4rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--surface); font-family: inherit; font-size: 11px; color: var(--muted); direction: ltr; }
@@ -357,6 +361,10 @@
 /* Demo strip */
 .admin-demo-flag { position: fixed; z-index: 60; inset-block-end: 1rem; inset-inline-end: 1rem; display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .8rem; border-radius: 999px; background: var(--warning-bg); color: var(--warning); border: 1px solid color-mix(in srgb, var(--warning) 25%, transparent); font-size: 12px; font-weight: 600; box-shadow: var(--shadow-overlay); pointer-events: none; }
 .admin-demo-flag::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; }
+/* Inside the shell the demo state lives in the top bar, so nothing floats over tables or pagers. */
+body:has(.admin-topbar) .admin-demo-flag { display: none; }
+.admin-demo-chip { display: inline-flex; align-items: center; gap: .4rem; flex-shrink: 0; padding: .2rem .65rem; border-radius: 999px; background: var(--warning-bg); color: var(--warning); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.admin-demo-chip::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: currentColor; }
 
 /* Full-page states (session restore / forbidden) */
 .admin-state { margin: auto; display: grid; justify-items: center; gap: .9rem; max-width: 30rem; padding: 2rem; text-align: center; }
@@ -432,6 +440,9 @@
 .ui-panel-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem 1rem; padding: 1.1rem 1.25rem; }
 .ui-panel-head.is-divided { border-bottom: 1px solid var(--line); }
 .ui-panel-head > div:first-child { min-width: 0; flex: 1 1 14rem; }
+/* A short title with one compact action (a link, a badge) stays on one line even in a narrow column. */
+.ui-panel-head.is-inline { flex-wrap: nowrap; align-items: center; }
+.ui-panel-head.is-inline > div:first-child { flex-basis: auto; }
 .ui-panel-title { display: flex; align-items: center; gap: .5rem; font-size: 15px; font-weight: 700; line-height: 1.5; color: var(--text); }
 .ui-panel-title svg { color: var(--accent); flex-shrink: 0; }
 .ui-panel-desc { margin-top: .2rem; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
@@ -554,6 +565,8 @@ a.ui-cell-title:hover { color: var(--accent); text-decoration: underline; text-u
 .ui-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .ui-btn .ui-count { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
 .ui-cell-sub { display: block; margin-top: .1rem; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+/* In tables, "anywhere" lets auto layout shrink a column below one word (names split letter by letter on phones). Wrap between words and let the table scroll instead. */
+.ui-table .ui-cell-title, .ui-table .ui-cell-sub { overflow-wrap: break-word; }
 .ui-table-hint { display: none; }
 @media (max-width: 767px) { .ui-table-hint { display: flex; align-items: center; gap: .5rem; padding: .6rem 1rem; font-size: 12px; color: var(--muted); background: var(--table-header-bg); border-bottom: 1px solid var(--line); } .ui-table { min-width: 44rem; } }
 
@@ -781,18 +794,22 @@ a.ui-list-title:hover { color: var(--accent); text-decoration: underline; text-u
 .admin-page-body .shadow-xl, .admin-page-body .shadow-lg, .admin-page-body .shadow-md, .admin-page-body .shadow-sm { box-shadow: none; }
 
 /* Responsive frame */
+/* The sidebar footer already names the signed-in admin; below wide screens the bar keeps only the avatar so the page path stays readable. */
+@media (max-width: 1439px) { .admin-profile-trigger > span:not(.ui-avatar) { display: none; } .admin-demo-chip-lead { display: none; } }
 @media (max-width: 1279px) { .admin-topbar { padding-inline: 1.5rem; } .admin-page-head { padding-inline: 1.5rem; } .admin-page-body { padding-inline: 1.5rem; } }
 @media (max-width: 767px) {
   .admin-topbar { min-height: 3.75rem; padding-inline: .75rem; gap: .5rem; }
   .admin-search-trigger { width: 2.5rem; padding: 0; justify-content: center; border: 0; background: transparent; margin: 0; }
   .admin-search-trigger > span, .admin-search-trigger .admin-kbd { display: none; }
   .admin-profile-trigger > span:not(.ui-avatar), .admin-profile-trigger > svg, .admin-topbar-divider { display: none; }
-  .admin-crumbs > :not(:last-child) { display: none; }
+  .admin-crumbs { display: none; } /* the page title sits directly below; the bar keeps the menu, status and tools */
+  .admin-demo-chip-lead { display: none; }
   .admin-page-head { padding: 1.25rem 1rem 1rem; }
   .admin-page-head h1 { font-size: 1.375rem; }
   .admin-page-body { padding: 0 1rem 1.5rem; }
   .ui-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ui-stat { padding: .9rem 1rem; }
+  .ui-stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .ui-stat-value { font-size: 1.35rem; }
   .ui-panel-head, .ui-panel-body, .ui-panel > .ui-toolbar, .ui-pager, .ui-list > li, .ui-list > a, .ui-list > div { padding-inline: 1rem; }
   .ui-search { width: 100%; flex: 1 1 100%; }
@@ -801,6 +818,5 @@ a.ui-list-title:hover { color: var(--accent); text-decoration: underline; text-u
   .ui-list > li > .ui-actions { margin-inline-start: auto; }
 }
 /* Keep the fixed demo flag from covering the last row of a page. */
-body:has(.admin-demo-flag) .admin-page-body { padding-bottom: 4.5rem; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
-@media print { .admin-sidebar, .admin-topbar, .admin-demo-flag, .ui-toasts { display: none !important; } }
+@media print { .admin-sidebar, .admin-topbar, .admin-demo-flag, .admin-demo-chip, .ui-toasts { display: none !important; } }

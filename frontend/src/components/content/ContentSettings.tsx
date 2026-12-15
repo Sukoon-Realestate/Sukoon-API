@@ -143,6 +143,7 @@ export default function ContentSettings() {
     finally {running.current = false; if (active.current) setBusy(false);}
   }
   const disabled = busy || loading || pending !== null || storageFailed;
+  const fatal = !loading && !schemas.length && !!error;
   return <div className="admin-page">
     <Header
       title="محتوى التطبيق والإعدادات"
@@ -150,7 +151,8 @@ export default function ContentSettings() {
       actions={schemas.length > 0 ? <AdminLink className="ui-btn" href="/roles"><ShieldCheck aria-hidden size={16} />الأدوار والصلاحيات</AdminLink> : undefined}
     />
     <div className="admin-page-body">
-    {error && <Notice tone="error" role="alert">{error}</Notice>}
+    {error && !fatal && <Notice tone="error" role="alert">{error}</Notice>}
+    {fatal && <div className="ui-panel" role="alert"><Empty tone="error" icon={Library} title="تعذّر فتح إدارة المحتوى" description={error} /></div>}
     {notice && <Notice tone="success" role="status">{notice}</Notice>}
     {!canEdit && blockingReason && <Notice tone="warning" role="status" action={<AdminLink className="ui-btn ui-btn-sm" href="/security">أمان الحساب</AdminLink>}>{blockingReason}</Notice>}
     {pending && <Notice tone="warning" title="عملية حفظ لم تتأكد نتيجتها" action={<button type="button" className="ui-btn ui-btn-sm ui-btn-primary" disabled={busy} onClick={() => void recover()}>استعادة نتيجة الحفظ</button>}>استعلم عنها قبل أي تعديل آخر.</Notice>}

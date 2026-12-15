@@ -121,7 +121,7 @@ function ReportsQueue() {
             <SearchField value={searchQuery} onChange={setSearchQuery} placeholder="الاسم أو السبب أو المُبلِّغ…" label="بحث في البلاغات" />
           </div>
           <div style={{ padding: '.9rem 1.25rem 0' }}>
-            <Notice tone="warning" role="status">النظام الآلي يرصد البريد المزعج والاحتيال واللغة المسيئة، لكن مستوى الأتمتة لا يُغني عن قراءة البلاغ قبل الإيقاف.</Notice>
+            <Notice tone="info" role="status">النظام الآلي يرصد البريد المزعج والاحتيال واللغة المسيئة، لكن مستوى الأتمتة لا يُغني عن قراءة البلاغ قبل الإيقاف.</Notice>
           </div>
 
           {isLoading ? <SkeletonRows rows={5} label="جارٍ تحميل البلاغات…" />

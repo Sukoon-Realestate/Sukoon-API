@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { formatDateTime } from '@/components/admin/ui';
 import { fetchPolicyStatus, type PolicyStatus as Status } from '@/lib/api/chatPolicy';
 export function PolicyStatus() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -17,7 +19,7 @@ export function PolicyStatus() {
         {status && <p className="ui-panel-desc">الوضع: <bdi>{status.mode}</bdi> · النموذج: <bdi>{status.model}</bdi></p>}</div>
       <div className="ui-actions">
         {status && <span className={`ui-badge is-dot ${ok ? 'is-success' : 'is-warning'}`}>{ok ? 'يعمل' : 'يحتاج متابعة'}</span>}
-        <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setRevision(value => value + 1)}>تحديث الحالة</button>
+        <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setRevision(value => value + 1)}><RefreshCw aria-hidden size={14} />تحديث الحالة</button>
       </div>
     </div>
     <div className="ui-panel-body ui-grid" style={{ gap: '.75rem' }}>
@@ -29,7 +31,7 @@ export function PolicyStatus() {
           <div><dt>طلبات اليوم</dt><dd>{status.daily_requests} / {status.daily_limit}</dd></div>
           <div><dt>رسائل في الانتظار</dt><dd>{status.pending.count}</dd></div>
           <div><dt>تجاوزت ٤٨ ساعة</dt><dd className={status.overdue_reviews ? 'ui-tone-error' : ''}>{status.overdue_reviews}</dd></div>
-          <div><dt>آخر تحليل ناجح</dt><dd style={{ fontSize: 13 }}>{status.last_success_at ? new Date(status.last_success_at).toLocaleString('ar-EG-u-nu-latn') : 'لا يوجد'}</dd></div>
+          <div><dt>آخر تحليل ناجح</dt><dd style={{ fontSize: 13 }}>{status.last_success_at ? formatDateTime(status.last_success_at) : 'لا يوجد'}</dd></div>
           {status.last_failure_code && <div><dt>آخر عطل</dt><dd dir="ltr" style={{ fontSize: 12.5 }}>{status.last_failure_code}</dd></div>}
         </dl>
       </>}

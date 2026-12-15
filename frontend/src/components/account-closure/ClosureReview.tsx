@@ -6,10 +6,12 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { apiClient } from '../../lib/api/client';
 import { Challenge, verifyReview } from '../../lib/api/security';
-import { UserRoundMinus, History, ShieldAlert } from 'lucide-react';
+import { UserRoundMinus, History, RefreshCw, ShieldAlert } from 'lucide-react';
 import { Empty, Notice, Panel, SkeletonRows, StatusPill, formatDateTime } from '../admin/ui';
 import { canReviewClosure, ClosureDecision, ClosureRequest, closureChallenge, closureDecide, closureDetail, closureQueue, closureRecover } from '../../lib/api/account-closure';
 
+const statusTone = (status?: string) => status === 'completed' ? 'success' : status === 'rejected' ? 'error' : status === 'withdrawn' ? 'neutral' : 'warning';
+const blockerCount = (count: number) => !count ? 'بلا موانع حالية' : count === 1 ? 'مانع واحد قائم' : count === 2 ? 'مانعان قائمان' : `${count} موانع قائمة`;
 const labels: Record<string, string> = {in_review: 'قيد المراجعة', awaiting_settlement: 'بانتظار تسوية الموانع', withdrawn: 'سُحب الطلب', rejected: 'رُفض الطلب', completed: 'اكتمل الحذف', requested: 'تقديم الطلب'};
 
 function Decision({ id, onSaved }: { id: string; onSaved: () => void }) {
@@ -68,10 +70,9 @@ function Decision({ id, onSaved }: { id: string; onSaved: () => void }) {
     } catch (e) {if (active.current) {setError(e instanceof Error ? e.message : 'تعذر تأكيد القرار.'); setChallenge(null); setCode('');}}
     finally {running.current = false; if (active.current) setBusy(false);}
   }
-  const statusTone = (status?: string) => status === 'completed' ? 'success' : status === 'rejected' ? 'error' : status === 'withdrawn' ? 'neutral' : 'warning';
   return <Panel title={item?.account_name ?? 'طلب حذف الحساب'} icon={UserRoundMinus}
     description={item?.reason || undefined}
-    actions={<div className="ui-actions">{item && <StatusPill value={labels[item.status]} tone={statusTone(item.status)} />}<button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" disabled={busy} onClick={() => void load().catch(e => setError(e.message))}>تحديث الحالة</button></div>}>
+    actions={<div className="ui-actions">{item && <StatusPill value={labels[item.status]} tone={statusTone(item.status)} />}<button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" disabled={busy} onClick={() => void load().catch(e => setError(e.message))}><RefreshCw aria-hidden size={14} />تحديث الحالة</button></div>}>
     <div className="ui-grid" style={{ gap: '1.1rem' }}>
     {error && <Notice tone="error" role="alert">{error}</Notice>}
     {pending && <Notice tone="warning" role="status" action={<button type="button" className="ui-btn ui-btn-sm ui-btn-primary" disabled={busy} onClick={() => void recover()}>استعادة نتيجة القرار</button>}>لم تتأكد نتيجة القرار السابق. استعلم قبل اتخاذ إجراء آخر.</Notice>}
@@ -131,11 +132,12 @@ function ClosureReviewContent() {
           <button type="button" className="ui-btn ui-btn-sm" disabled={busy || page <= 1} onClick={() => setPage(p => p - 1)}>السابق</button>
           <button type="button" className="ui-btn ui-btn-sm" disabled={busy || page >= pages} onClick={() => setPage(p => p + 1)}>التالي</button>
         </div></nav> : undefined}>
-        {busy ? <SkeletonRows rows={4} label="جارٍ التحميل…" /> : !error && !rows.length ? <Empty icon={UserRoundMinus} title="لا توجد طلبات" description={history ? 'لا توجد طلبات سابقة.' : 'لا توجد طلبات حذف بانتظار المراجعة.'} />
+        {busy ? <SkeletonRows rows={4} label="جارٍ التحميل…" /> : error && !rows.length ? <Empty tone="error" icon={UserRoundMinus} title="القائمة غير متاحة" description="أعد التحميل بعد عودة الاتصال." /> : !rows.length ? <Empty icon={UserRoundMinus} title="لا توجد طلبات" description={history ? 'لا توجد طلبات سابقة.' : 'لا توجد طلبات حذف بانتظار المراجعة.'} />
           : <div className="ui-list" role="list">{rows.map(row => <div key={row.id} role="listitem" style={{ padding: 0 }}>
             <button type="button" className="ui-select-row" aria-pressed={selected === row.id} onClick={() => {setSelected(row.id); const url = new URL(window.location.href); url.searchParams.set("request", row.id); window.history.replaceState(null, "", url);}}>
               <span className="ui-list-title">{row.account_name}</span>
-              <span className="ui-list-sub">{labels[row.status]} · {row.blockers.length ? `${row.blockers.length} نوع من الموانع` : 'بلا موانع حالية'}</span>
+              <span className="ui-list-sub">{blockerCount(row.blockers.length)}</span>
+              <span><StatusPill value={labels[row.status]} tone={statusTone(row.status)} /></span>
             </button>
           </div>)}</div>}
       </Panel>

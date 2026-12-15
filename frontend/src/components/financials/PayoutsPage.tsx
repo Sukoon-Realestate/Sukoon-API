@@ -101,7 +101,7 @@ function PayoutsWorkspace() {
       <div className="ui-grid-2">
         <Panel title="سجل التحويلات" icon={Wallet} description="محاولات الصرف المرسلة إلى مزود الدفع." bodyClassName="none" clip
           footer={queue ? <Pager label="صفحات التحويلات" page={page} total={queue.total_pages} disabled={locked} onChange={setPage} /> : undefined}>
-          {!queue ? <SkeletonRows rows={3} label="جارٍ تحميل السجل…" /> : !queue.count ? <Empty icon={Wallet} title="لا توجد تحويلات بعد" description="لا توجد تحويلات مرتبطة بالمزود حتى الآن." />
+          {!queue ? (error ? <Empty tone="error" icon={Wallet} title="السجل غير متاح" description="سيظهر سجل التحويلات بعد نجاح التحميل." /> : <SkeletonRows rows={3} label="جارٍ تحميل السجل…" />) : !queue.count ? <Empty icon={Wallet} title="لا توجد تحويلات بعد" description="لا توجد تحويلات مرتبطة بالمزود حتى الآن." />
             : <ul className="ui-list">{queue.results.map(row => <li key={row.resource.id}>
               <div className="ui-list-main"><span className="ui-list-title">{money(row.resource.amount)}</span><span className="ui-list-sub">{row.resource.masked_beneficiary}</span></div>
               <StatusPill value={payoutStatus[row.instruction_status] || 'بانتظار المراجعة'} tone={row.instruction_status === 'paid' || row.instruction_status === 'confirmed' ? 'success' : row.instruction_status === 'failed' ? 'error' : 'warning'} />
@@ -110,7 +110,7 @@ function PayoutsWorkspace() {
         </Panel>
         <Panel title="مستحقات لم تُرسل" icon={HandCoins} description="أرصدة الملاك الجاهزة أو المنتظرة لشروط الاستحقاق." bodyClassName="none" clip
           footer={payables ? <Pager label="صفحات المستحقات" page={payablePage} total={payables.total_pages} disabled={locked} onChange={setPayablePage} /> : undefined}>
-          {!payables ? <SkeletonRows rows={3} label="جارٍ تحميل المستحقات…" /> : !payables.count ? <Empty icon={HandCoins} title="لا توجد مستحقات" description="لا توجد مستحقات متاحة للمراجعة." />
+          {!payables ? (error ? <Empty tone="error" icon={HandCoins} title="المستحقات غير متاحة" description="ستظهر أرصدة الملاك بعد نجاح التحميل." /> : <SkeletonRows rows={3} label="جارٍ تحميل المستحقات…" />) : !payables.count ? <Empty icon={HandCoins} title="لا توجد مستحقات" description="لا توجد مستحقات متاحة للمراجعة." />
             : <ul className="ui-list">{payables.results.map(row => <li key={row.id} style={{ flexWrap: 'wrap' }}>
               <div className="ui-list-main">
                 <span className="ui-list-title">{money(row.amount)} · {row.masked_beneficiary}</span>

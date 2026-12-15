@@ -5,7 +5,7 @@ instead of editing by hand. Per-route detail (methods, auth/permission/throttle/
 schema hints, MVP availability per method, aliases, signals and referencing test files) is in
 [evidence/sprint-00/route-matrix.json](evidence/sprint-00/route-matrix.json).
 
-**795 API patterns**, 193 sharing a handler with another pattern (aliases/format variants). Styles: 769 DRF CBV, 22 DRF viewset, 2 Django CBV, 2 framework-generated DRF CBV.
+**796 API patterns**, 193 sharing a handler with another pattern (aliases/format variants). Styles: 770 DRF CBV, 22 DRF viewset, 2 Django CBV, 2 framework-generated DRF CBV.
 
 How to read the columns:
 
@@ -30,7 +30,7 @@ How to read the columns:
 | `api/admin/kyc` | 9 | Area 6 — Admin/shared/config | 10 | 6 | GET, POST | DRF CBV 9 | CookieAuthentication | IsIdentityReviewer | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
 | `api/admin/moderation` | 4 | Area 6 — Admin/shared/config | 10 | 2 | GET, POST | DRF CBV 4 | CookieAuthentication | IsPropertyReviewer | 0 | 0 | 2 | 0 | 0 | 0 | 1 |
 | `api/admin/permissions` | 1 | Area 6 — Admin/shared/config | 10 | 0 | GET | DRF CBV 1 | CookieAuthentication | IsAdminStaff | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `api/admin/properties` | 14 | Area 6 — Admin/shared/config | 10 | 9 | GET, POST | DRF CBV 14 | CookieAuthentication | IsAuthenticated<br>IsPropertyReviewer | 0 | 0 | 1 | 0 | 3 | 0 | 0 |
+| `api/admin/properties` | 15 | Area 6 — Admin/shared/config | 10 | 9 | GET, POST | DRF CBV 15 | CookieAuthentication | IsAuthenticated<br>IsPropertyReviewer | 0 | 0 | 2 | 0 | 3 | 0 | 0 |
 | `api/admin/reports` | 5 | Area 6 — Admin/shared/config | 10 | 2 | GET, POST | DRF CBV 5 | CookieAuthentication | IsAdminStaff | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `api/admin/residential-assets` | 2 | Area 2 — Properties/visits/tours | 06 | 2 | POST | DRF CBV 2 | CookieAuthentication | IsAuthenticated | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | `api/admin/review-appeals` | 1 | Area 3 — Rentals/housing/planning | 07 | 0 | POST | DRF CBV 1 | CookieAuthentication | IsAuthenticated | 1 | 0 | 0 | 0 | 0 | 0 | 1 |

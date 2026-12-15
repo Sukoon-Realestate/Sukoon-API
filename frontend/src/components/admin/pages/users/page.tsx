@@ -164,6 +164,7 @@ export default function UserManagementPage() {
                               title={suspended ? 'رفع الإيقاف' : 'إيقاف الحساب'} aria-label={`${suspended ? 'رفع الإيقاف عن' : 'إيقاف'} ${user.name}`}>
                               {suspended ? <UserCheck aria-hidden size={16} /> : <UserX aria-hidden size={16} />}
                             </button>}
+                            {user.status === 'محظور' && <span className="ui-btn ui-btn-sm ui-btn-icon ui-btn-ghost" style={{ visibility: 'hidden' }} aria-hidden />}
                           </div>
                         </td>
                       </tr>;

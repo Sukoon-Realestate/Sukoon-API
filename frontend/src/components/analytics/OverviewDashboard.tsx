@@ -79,8 +79,8 @@ export default function OverviewDashboard() {
               return <li key={row.id} style={{ padding: 0 }}>
                 <Link href={row.href.replace(/^\/admin/, '') || '/'} style={{ display: 'flex', alignItems: 'center', gap: '.8rem', padding: '.85rem 1.25rem', width: '100%', textDecoration: 'none', color: 'inherit' }}>
                   <span className={`ui-list-icon ${row.count > 0 ? '' : 'is-neutral'}`}><Icon aria-hidden size={17} /></span>
-                  <span className="ui-list-main"><span className="ui-list-title">{row.title}</span><span className="ui-list-sub">{row.count > 0 ? 'بانتظار قرار' : 'لا شيء معلق'}</span></span>
-                  <strong className="tabular" style={{ fontSize: '1.15rem' }}>{formatNumber(row.count)}</strong>
+                  <span className="ui-list-main"><span className="ui-list-title">{row.title}</span>{row.count === 0 && <span className="ui-list-sub">لا شيء معلق</span>}</span>
+                  <strong className="tabular" style={{ fontSize: '1.15rem', color: row.count > 0 ? 'var(--text)' : 'var(--muted)' }}>{formatNumber(row.count)}</strong>
                   <ChevronLeft aria-hidden size={16} style={{ color: 'var(--muted)' }} />
                 </Link>
               </li>;

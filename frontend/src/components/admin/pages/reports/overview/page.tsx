@@ -7,7 +7,7 @@ import { Header } from '@/components/layout/Header';
 import { fetchReportsOverview } from '@/lib/api/reports';
 import type { ReportsOverviewStats } from '@/lib/api/types';
 import { CalendarCheck, CheckCircle2, Flag, PieChart, Timer, TriangleAlert } from 'lucide-react';
-import { Empty, Notice, Panel, Stat, Stats, StatusPill, formatDateTime } from '@/components/admin/ui';
+import { Empty, Notice, Panel, Stat, Stats, StatusPill, durationLabel, formatDateTime } from '@/components/admin/ui';
 
 const tabs = [['all', 'كل البلاغات'], ['خلاف', 'خلاف'], ['بلاغ عقار', 'بلاغ عقار'], ['بلاغ مستخدم', 'بلاغ مستخدم']];
 export default function ReportsOverviewPage() {
@@ -38,11 +38,10 @@ export default function ReportsOverviewPage() {
           <Stat icon={Flag} label="البلاغات النشطة" value={data.metrics.openTickets} tone="warning" href="/users/reports" />
           <Stat icon={TriangleAlert} label="خلافات نشطة" value={data.metrics.activeDisputes} hint="الاحتيال والوصف وأسباب أخرى" />
           <Stat icon={CheckCircle2} label="حُسمت اليوم" value={data.metrics.solvedToday} tone="success" />
-          <Stat icon={Timer} label="متوسط وقت الحل" value={data.metrics.avgResolutionTime} />
+          <Stat icon={Timer} label="متوسط وقت الحل" value={durationLabel(data.metrics.avgResolutionTime)} />
         </Stats>
         <section className="ui-panel is-clip" aria-label="البلاغات الحالية">
-          <div className="ui-panel-head"><div><h2 className="ui-panel-title">أحدث 20 بلاغًا</h2></div></div>
-          <div className="ui-toolbar">
+          <div className="ui-panel-head is-divided" style={{ alignItems: 'center' }}><div><h2 className="ui-panel-title"><Flag aria-hidden size={18} />أحدث 20 بلاغًا</h2></div>
             <div className="ui-segmented" role="group" aria-label="نوع البلاغ">{tabs.map(([value, label]) => <button type="button" key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>)}</div>
           </div>
           {!tickets.length ? <Empty icon={Flag} title="لا توجد بلاغات مطابقة" description="لا توجد بلاغات من هذا النوع في هذه القراءة." /> : <TableScroll label="أحدث البلاغات"><table className="ui-table">

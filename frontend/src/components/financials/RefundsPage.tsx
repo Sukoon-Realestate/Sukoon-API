@@ -67,7 +67,7 @@ function RefundsWorkspace() {
             <button type="button" className="ui-btn ui-btn-sm" disabled={page <= 1 || locked} onClick={() => setPage(value => value - 1)}>السابق</button>
             <button type="button" className="ui-btn ui-btn-sm" disabled={page >= rows.total_pages || locked} onClick={() => setPage(value => value + 1)}>التالي</button>
           </div></nav> : undefined}>
-          {!rows ? <SkeletonRows rows={4} label="جارٍ تحميل الطلبات…" /> : !rows.count ? <Empty icon={Undo2} title="لا توجد طلبات استرداد" description="ستظهر طلبات المستأجرين هنا فور تقديمها." />
+          {!rows ? (error ? <Empty tone="error" icon={Undo2} title="الطلبات غير متاحة" description="ستظهر طلبات الاسترداد بعد نجاح التحميل." /> : <SkeletonRows rows={4} label="جارٍ تحميل الطلبات…" />) : !rows.count ? <Empty icon={Undo2} title="لا توجد طلبات استرداد" description="ستظهر طلبات المستأجرين هنا فور تقديمها." />
             : <ul className="ui-list">{rows.results.map(row => <li key={row.resource.id} style={review?.resource.id === row.resource.id ? { background: 'var(--hover)' } : undefined}>
               <div className="ui-list-main"><span className="ui-list-title">{money(row.resource.amount)}</span><span className="ui-list-sub">{row.resource.reason || 'بدون سبب مسجل'}</span></div>
               <StatusPill value={refundStatus[row.resource.status] || 'تحتاج إلى مراجعة'} tone={toneOfRefund(row.resource.status)} />

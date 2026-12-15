@@ -6,7 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Header } from '@/components/layout/Header';
 import { useToast } from '@/components/ui/Toast';
 import { Check, KeyRound, ShieldCheck, UserMinus, UserPlus, Users, X } from 'lucide-react';
-import { Avatar, Empty, FormDialog, Panel } from '@/components/admin/ui';
+import { Avatar, Empty, FormDialog, Panel, countLabel } from '@/components/admin/ui';
 import {
   fetchStaffList,
   fetchRolesSummary,
@@ -112,7 +112,7 @@ export default function AdminRolesPage() {
                   {role.subtext && <span className="ui-list-sub">{role.subtext}</span>}
                   {role.badges && role.badges.length > 0 && <span className="ui-chips" style={{ marginTop: '.35rem', gap: '.3rem' }}>{role.badges.map((badge, idx) => <span key={idx} className="ui-badge is-neutral">{badge}</span>)}</span>}
                 </div>
-                <span className="ui-count" title="عدد الموظفين">{role.userCount}</span>
+                <span className="ui-badge is-neutral" title="عدد الموظفين في هذا الدور">{role.userCount === 0 ? 'لا يوجد موظفون' : countLabel(role.userCount, { one: 'موظف واحد', two: 'موظفان', few: 'موظفين', many: 'موظفًا' })}</span>
               </li>)}</ul>}
           </Panel>
 
@@ -132,9 +132,10 @@ export default function AdminRolesPage() {
           </Panel>
         </div>
 
-        <Panel title="مصفوفة الصلاحيات" bodyClassName="none" clip>
-          <div className="ui-toolbar">
-            <span className="ui-help">تعكس قواعد الصلاحيات المعتمدة في الخادم. لتغيير ما يستطيعه موظف، غيّر الدور المسند إليه.</span>
+        <section className="ui-panel is-clip" aria-label="مصفوفة الصلاحيات">
+          <div className="ui-panel-head is-divided">
+            <div><h2 className="ui-panel-title"><KeyRound aria-hidden size={18} />مصفوفة الصلاحيات</h2>
+              <p className="ui-panel-desc">تعكس قواعد الصلاحيات المعتمدة في الخادم. لتغيير ما يستطيعه موظف، غيّر الدور المسند إليه.</p></div>
             <span className="ui-badge is-neutral">للعرض فقط</span>
           </div>
           <TableScroll label="مصفوفة الصلاحيات">
@@ -158,7 +159,7 @@ export default function AdminRolesPage() {
               </tbody>
             </table>
           </TableScroll>
-        </Panel>
+        </section>
       </div>
 
       <FormDialog

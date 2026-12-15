@@ -40,6 +40,8 @@ def capabilities(prop, reviewer):
             and prop.status not in {Property.Status.UNDER_REVIEW}
         ):
             why = "يلزم تقديم العقار للمراجعة أولًا."
+        elif not why and action == "approve" and prop.district_pending_review:
+            why = "اعتمد الحي الذي كتبه المالك أو اربطه بحي موجود أولًا."
         values[action] = {"enabled": not why, "reason": why}
     return values
 
@@ -185,6 +187,11 @@ def decide(
             raise RentalConflict("This listing is not blocked.")
         if action == "approve" and prop.status not in {Property.Status.UNDER_REVIEW}:
             raise RentalConflict("The owner must submit this listing for review first.")
+        if action == "approve" and prop.district_pending_review:
+            raise RentalConflict(
+                "Add the owner's new district to the catalog or link an existing district first.",
+                code="district_pending_review",
+            )
         before = prop.status
         item = PropertyModerationDecision.objects.create(
             property=prop,

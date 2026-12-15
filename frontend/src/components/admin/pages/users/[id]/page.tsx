@@ -7,7 +7,7 @@ import { Header } from '@/components/layout/Header';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { useToast } from '@/components/ui/Toast';
-import { ArrowRight, Building2, CalendarCheck, Flag, History, Star, UserCheck, UserRoundX, UserX } from 'lucide-react';
+import { ArrowRight, Building2, CalendarCheck, Flag, History, UserCheck, UserRoundX, UserX } from 'lucide-react';
 import { fetchUserDetail, suspendUser, unsuspendUser } from '@/lib/api/users';
 import { UserItem } from '@/lib/api/types';
 import { Avatar, Empty, Panel, Stats, StatusPill } from '@/components/admin/ui';
@@ -130,6 +130,7 @@ function UserProfileContent({ userId }: { userId: string }) {
               <div><dt>حالة الحساب</dt><dd><StatusBadge status={user.status} /></dd></div>
               <div><dt>رقم الهاتف</dt><dd dir="ltr">{user.phone || 'غير مسجل'}</dd></div>
               <div><dt>تاريخ الانضمام</dt><dd>{user.regDate || 'غير مسجل'}</dd></div>
+              <div><dt>تقييم السلوك</dt><dd style={{ color: 'var(--muted)', fontWeight: 500 }} title="لم تُقدَّم بيانات تقييم موثوقة لهذا الحساب.">غير متاح</dd></div>
             </dl>
             {user.kycStatus === 'قيد المراجعة' && <Link href="/kyc" className="ui-btn ui-btn-block" style={{ marginTop: '1rem' }}>فتح طابور التوثيق</Link>}
           </Panel>
@@ -148,11 +149,6 @@ function UserProfileContent({ userId }: { userId: string }) {
                 <span className="ui-stat-label"><Flag aria-hidden size={15} />بلاغات ضد المستخدم</span>
                 <strong className={`ui-stat-value ${user.reportsAgainst ? 'ui-tone-error' : ''}`}>{count(user.reportsAgainst)}</strong>
                 {Boolean(user.reportsAgainst) && <Link href="/users/reports" className="ui-stat-hint">مراجعة البلاغات</Link>}
-              </div>
-              <div className="ui-stat">
-                <span className="ui-stat-label"><Star aria-hidden size={15} />تقييم السلوك</span>
-                <strong className="ui-stat-value is-muted">غير متاح</strong>
-                <span className="ui-stat-hint">لم تُقدَّم بيانات تقييم موثوقة لهذا الحساب.</span>
               </div>
             </Stats>
 

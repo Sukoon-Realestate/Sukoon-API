@@ -142,6 +142,9 @@ class Property(NewAccountBusinessMixin, TimeStampedModel):
         related_name="properties",
     )
     district = models.CharField(_("District"), max_length=100)
+    # The owner typed a district missing from the city catalog. A reviewer adds
+    # it to the catalog (or links an existing one) before approving the listing.
+    district_pending_review = models.BooleanField(default=False)
     street = models.CharField(_("Street"), max_length=255, blank=True, default="")
     country = models.CharField(
         _("Country"), max_length=100, blank=True, default="Egypt"
