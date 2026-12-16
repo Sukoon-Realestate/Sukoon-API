@@ -1,0 +1,28 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block dark-mode-vars %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'sukoon/admin/brand.css' %}">
+<link rel="icon" href="{% static 'sukoon/admin/favicon.ico' %}" sizes="32x32">
+<link rel="apple-touch-icon" href="{% static 'sukoon/admin/apple-touch-icon.png' %}">
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a class="sukoon-brand" href="{% url 'admin:index' %}">
+    <span class="sukoon-brand-mark"><img src="{% static 'sukoon/admin/logo.png' %}" alt="" width="32" height="32"></span>
+    <span class="sukoon-brand-text">
+      <strong>{{ site_header|default:_('Django administration') }}</strong>
+      <small>Your next home, straight from the owner</small>
+    </span>
+  </a>
+</div>
+{% if user.is_anonymous %}
+  {% include "admin/color_theme_toggle.html" %}
+{% endif %}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}

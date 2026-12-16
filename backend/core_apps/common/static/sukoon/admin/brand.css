@@ -1,0 +1,197 @@
+/*
+ * Sukoon branding for the Django admin.
+ * Every colour is a token from sokoun/design-map.html, as the staff dashboard
+ * uses them (frontend/landing/src/app/(admin)/admin.css); only Django's own
+ * variables are reassigned. Selectors mirror Django's base.css/dark_mode.css so
+ * the light/dark/auto theme toggle keeps working.
+ */
+
+html[data-theme="light"],
+:root {
+    --primary: #0a5c18;
+    --secondary: #0c2a18;
+    --accent: #7fe08d;
+    --primary-fg: #fcfbf7;
+
+    --body-fg: #0c2a18;
+    --body-bg: #fcfbf7;
+    --body-quiet-color: #4b5650;
+    --body-medium-color: #0c2a18;
+    --body-loud-color: #0c2a18;
+
+    --header-color: #d6e2d7;
+    --header-branding-color: #fcfbf7;
+    --header-bg: #0c2a18;
+    --header-link-color: #fcfbf7;
+
+    --breadcrumbs-fg: #d6e2d7;
+    --breadcrumbs-link-fg: #fcfbf7;
+    --breadcrumbs-bg: #0a5c18;
+
+    --link-fg: #0a5c18;
+    --link-hover-color: #0c2a18;
+    --link-selected-fg: #0a5c18;
+
+    --hairline-color: #e3dccb;
+    --border-color: color-mix(in srgb, #4b5650 28%, #e3dccb);
+
+    --error-fg: #a12d42;
+    --message-success-bg: #e1f0e2;
+    --message-warning-bg: #f5eacd;
+    --message-error-bg: #fbe9ed;
+
+    --darkened-bg: #f6f2e9;
+    --selected-bg: #ece5d5;
+    --selected-row: #e1f0e2;
+
+    --button-fg: #fcfbf7;
+    --button-bg: #0a5c18;
+    --button-hover-bg: #0c2a18;
+    --default-button-bg: #0c2a18;
+    --default-button-hover-bg: #0a5c18;
+    --close-button-bg: #4b5650;
+    --close-button-hover-bg: #0c2a18;
+    --delete-button-bg: #a12d42;
+    --delete-button-hover-bg: color-mix(in srgb, #a12d42 88%, #0c2a18);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --primary: #173a24;
+        --primary-fg: #ecf2ea;
+
+        --body-fg: #ecf2ea;
+        --body-bg: #0a120d;
+        --body-quiet-color: #a1b0a6;
+        --body-medium-color: #ecf2ea;
+        --body-loud-color: #fcfbf7;
+
+        --breadcrumbs-fg: #a1b0a6;
+        --breadcrumbs-link-fg: #ecf2ea;
+        --breadcrumbs-bg: #173a24;
+
+        --link-fg: #7fe08d;
+        --link-hover-color: #ecf2ea;
+        --link-selected-fg: #7fe08d;
+
+        --hairline-color: #294632;
+        --border-color: color-mix(in srgb, #a1b0a6 22%, #294632);
+
+        --error-fg: #ffb1bd;
+        --message-success-bg: #173a24;
+        --message-warning-bg: #382d17;
+        --message-error-bg: #3c1f28;
+
+        --darkened-bg: #0e1912;
+        --selected-bg: #16241b;
+        --selected-row: #173a24;
+
+        --button-bg: #0a5c18;
+        --button-hover-bg: #176132;
+        --default-button-bg: #176132;
+        --default-button-hover-bg: #0a5c18;
+        --close-button-bg: #294632;
+        --close-button-hover-bg: #16241b;
+    }
+}
+
+html[data-theme="dark"] {
+    --primary: #173a24;
+    --primary-fg: #ecf2ea;
+
+    --body-fg: #ecf2ea;
+    --body-bg: #0a120d;
+    --body-quiet-color: #a1b0a6;
+    --body-medium-color: #ecf2ea;
+    --body-loud-color: #fcfbf7;
+
+    --breadcrumbs-fg: #a1b0a6;
+    --breadcrumbs-link-fg: #ecf2ea;
+    --breadcrumbs-bg: #173a24;
+
+    --link-fg: #7fe08d;
+    --link-hover-color: #ecf2ea;
+    --link-selected-fg: #7fe08d;
+
+    --hairline-color: #294632;
+    --border-color: color-mix(in srgb, #a1b0a6 22%, #294632);
+
+    --error-fg: #ffb1bd;
+    --message-success-bg: #173a24;
+    --message-warning-bg: #382d17;
+    --message-error-bg: #3c1f28;
+
+    --darkened-bg: #0e1912;
+    --selected-bg: #16241b;
+    --selected-row: #173a24;
+
+    --button-bg: #0a5c18;
+    --button-hover-bg: #176132;
+    --default-button-bg: #176132;
+    --default-button-hover-bg: #0a5c18;
+    --close-button-bg: #294632;
+    --close-button-hover-bg: #16241b;
+}
+
+/* Header lockup: the dashboard's mark on an ivory tile, name, then the slogan. */
+#site-name {
+    margin-inline-end: 20px;
+    font-size: 1rem;
+    font-weight: 400;
+}
+
+#site-name a.sukoon-brand:link,
+#site-name a.sukoon-brand:visited {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    color: var(--header-branding-color);
+    text-decoration: none;
+}
+
+#site-name a.sukoon-brand:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 12px;
+}
+
+.sukoon-brand-mark {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 12px;
+    background: #fcfbf7;
+    overflow: hidden;
+}
+
+.sukoon-brand-mark img {
+    display: block;
+    width: 2rem;
+    height: 2rem;
+}
+
+.sukoon-brand-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sukoon-brand-text strong {
+    font-size: 1.2rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.sukoon-brand-text small {
+    margin-top: 0.1rem;
+    color: var(--header-color);
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+.login #site-name a.sukoon-brand:link,
+.login #site-name a.sukoon-brand:visited {
+    justify-content: center;
+}

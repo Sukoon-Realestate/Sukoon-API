@@ -91,8 +91,8 @@ urlpatterns = [
 
 
 admin.site.site_header = "Sukoon Admin"
-admin.site.site_title = "Sukoon Admin Portal"
-admin.site.index_title = "Welcome To Sukoon Admin Portal"
+admin.site.site_title = "Sukoon Admin"
+admin.site.index_title = "Site administration"
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
