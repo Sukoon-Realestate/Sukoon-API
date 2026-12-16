@@ -16,10 +16,12 @@ class AndroidAssetLinksView(View):
     http_method_names = ["get"]
 
     def get(self, request):
-        package_fingerprints = settings.SOKOUN_ANDROID_APP_LINKS
-        if not package_fingerprints or any(
-            not fingerprints for fingerprints in package_fingerprints.values()
-        ):
+        package_fingerprints = {
+            package: fingerprints
+            for package, fingerprints in settings.SOKOUN_ANDROID_APP_LINKS.items()
+            if fingerprints
+        }
+        if not package_fingerprints:
             return _unconfigured("Android")
 
         payload = [

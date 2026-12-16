@@ -287,7 +287,12 @@ def dispatch(limit=100):
                             (notice.data or {}).get("company_id")
                             and notice.scope != "owner"
                         )
-                        else receipt_data(notice)
+                        # Clients key live badges on the type; it is not in
+                        # the receipt data. An explicit data value still wins.
+                        else {
+                            "notification_type": notice.notification_type,
+                            **receipt_data(notice),
+                        }
                     ),
                     "notification_id": str(notice.id),
                 },
