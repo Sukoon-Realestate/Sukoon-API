@@ -1,7 +1,9 @@
 """Run beside the API in its existing service; PostgreSQL leases allow replicas."""
 
+import logging
 import signal
 import threading
+import time
 from datetime import timedelta
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections
@@ -16,6 +18,29 @@ from core_apps.chat.models import (
     ChatModerationAppeal,
     ChatModerationBatch,
 )
+
+logger = logging.getLogger(__name__)
+
+# Matches the general worker's deliver-notification-push schedule. Without it a
+# deployment that runs only this process queues pushes but never sends them.
+PUSH_INTERVAL_SECONDS = 5
+
+
+def deliver_push_queue():
+    """Queue claimed chat notices, then send due device deliveries.
+
+    Device rows are claimed in the database, so a separate Celery beat running
+    the same dispatch cannot send a delivery twice.
+    """
+    from core_apps.chat.services.group_outbox import deliver_pushes
+    from core_apps.notifications.services.push_delivery import dispatch
+
+    try:
+        deliver_pushes(limit=20)
+        dispatch()
+    except Exception:
+        # The API process stops when this worker exits; the rows stay queued.
+        logger.exception("Push delivery cycle failed; deliveries remain queued.")
 
 
 def purge():
@@ -69,21 +94,32 @@ class Command(BaseCommand):
         for signum in (signal.SIGINT, signal.SIGTERM):
             signal.signal(signum, lambda *_: stop.set())
         last_purge = None
+        next_maintenance = None
         while not stop.is_set():
             close_old_connections()
-            worked = process_one()
-            from core_apps.chat.moderation.notifications import deliver_pending
-            from core_apps.chat.services.group_outbox import drain_outbox
+            if next_maintenance is None or time.monotonic() >= next_maintenance:
+                worked = process_one()
+                from core_apps.chat.moderation.notifications import deliver_pending
+                from core_apps.chat.services.group_outbox import drain_outbox
 
-            deliver_pending()
-            drain_outbox(limit=20)
-            if last_purge is None or timezone.now() - last_purge >= timedelta(
-                minutes=10
-            ):
-                purge()
-                last_purge = timezone.now()
+                deliver_pending()
+                drain_outbox(limit=20)
+                if last_purge is None or timezone.now() - last_purge >= timedelta(
+                    minutes=10
+                ):
+                    purge()
+                    last_purge = timezone.now()
+                from core_apps.chat.moderation.policy import mode
+
+                next_maintenance = time.monotonic() + (
+                    60 if mode() == "off" else (1 if worked else 5)
+                )
+            deliver_push_queue()
             if options["once"]:
                 return
-            from core_apps.chat.moderation.policy import mode
-
-            stop.wait(60 if mode() == "off" else (1 if worked else 5))
+            stop.wait(
+                max(
+                    0,
+                    min(PUSH_INTERVAL_SECONDS, next_maintenance - time.monotonic()),
+                )
+            )

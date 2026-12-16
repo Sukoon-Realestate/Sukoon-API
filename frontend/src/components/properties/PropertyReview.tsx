@@ -91,8 +91,9 @@ function ReviewStatus({ status, blocked = false }: { status: string; blocked?: b
   return <span className={`ui-badge is-dot ${tone}`}>{blocked ? 'محظور' : statusLabel(status)}</span>;
 }
 
-function Feedback({ children, error = false }: { children: React.ReactNode; error?: boolean }) {
-  return <div role={error ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-xl border p-4 text-sm leading-6 ${error ? 'border-transparent bg-[var(--error-bg)] text-[var(--error)]' : 'border-transparent bg-[var(--chip)] text-[var(--accent)]'}`}><AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0" /><div>{children}</div></div>;
+function Feedback({ children, error = false, success = false }: { children: React.ReactNode; error?: boolean; success?: boolean }) {
+  const Icon = success ? Check : AlertCircle;
+  return <div role={error ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-xl border p-4 text-sm leading-6 ${error ? 'border-transparent bg-[var(--error-bg)] text-[var(--error)]' : 'border-transparent bg-[var(--chip)] text-[var(--accent)]'}`}><Icon aria-hidden className="mt-0.5 size-4 shrink-0" /><div>{children}</div></div>;
 }
 
 function PropertyGallery({ images, title }: { images: string[]; title: string }) {
@@ -192,6 +193,7 @@ export function ReviewDetail({ id, onChanged }: { id: string; onChanged: () => v
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [decision, setDecision] = useState<PropertyDecision>('approve');
+  const [saved, setSaved] = useState<PropertyDecision | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [storageKey, setStorageKey] = useState('');
   const [error, setError] = useState('');
@@ -225,16 +227,18 @@ export function ReviewDetail({ id, onChanged }: { id: string; onChanged: () => v
   }, [load]);
   const finish = () => { sessionStorage.removeItem(storageKey); setPending(null); };
   const submit = async () => {
-    if (!detail || !ready || !storageKey || pending || submitting.current || !detail.actions[decision]?.enabled) return;
+    if (!detail || !ready || !storageKey || pending || submitting.current || saved === decision || !detail.actions[decision]?.enabled) return;
     if (decision !== 'approve' && !reason.trim()) { setError('اكتب سببًا واضحًا للمالك وخطوة التصحيح المطلوبة.'); return; }
-    submitting.current = true; setBusy(true); setError(''); setNotice('');
+    submitting.current = true; setBusy(true); setError(''); setNotice(''); setSaved(null);
     const key = crypto.randomUUID();
     try {
       sessionStorage.setItem(storageKey, key); setPending(key);
       const result = await moderateProperty(id, decision, {expected_version: detail.review_version, reason, internal_note: note}, key);
       if (result.property_id !== id || !result.decision_id || result.revision <= detail.review_revision) throw new Error('لم يُؤكد حفظ القرار. استعد نتيجته الأصلية.');
       if (!active.current) return;
-      finish(); setReason(''); setNote(''); await load(); onChanged(); setNotice('حُفظ القرار وأُضيف إلى تاريخ العقار.');
+      // The reloaded property no longer allows the decision just taken (approve needs
+      // under_review), so the form reports the saved result instead of that reason.
+      setSaved(decision); finish(); setReason(''); setNote(''); await load(); onChanged();
     } catch (e) { if (active.current) setError(e instanceof Error ? e.message : 'تعذّر تأكيد النتيجة.'); }
     finally { submitting.current = false; if (active.current) setBusy(false); }
   };
@@ -284,11 +288,11 @@ export function ReviewDetail({ id, onChanged }: { id: string; onChanged: () => v
         <div className="border-b border-[var(--divider)] px-5 py-4 sm:px-6"><h2 className="flex items-center gap-2 font-bold"><ClipboardCheck aria-hidden size={19} />قرار المراجعة</h2><p className="mt-1 text-xs leading-6 text-[var(--text-muted)]">راجع التفاصيل والصور، ثم اختر الإجراء المناسب.</p></div>
         <fieldset disabled={busy || !ready || !!pending} className="space-y-5 p-5 disabled:opacity-60 sm:p-6">
           <legend className="sr-only">اختر قرار المراجعة وأضف السبب</legend>
-          <div role="radiogroup" aria-label="الإجراء" className={`grid grid-cols-2 gap-2 ${visibleChoices.length === 4 ? '' : 'sm:grid-cols-3'}`}>{visibleChoices.map(({ value, label, description, icon: Icon }) => <label key={value} className={`relative flex cursor-pointer items-start gap-2 rounded-xl border p-3 transition-colors has-[:disabled]:cursor-not-allowed ${decision === value ? 'border-[var(--primary)] bg-[var(--primary-subtle)]' : 'border-[var(--card-border)] hover:bg-[var(--background)]'}`}><input type="radio" name="review-decision" value={value} checked={decision === value} onChange={() => setDecision(value)} className="peer sr-only" /><span className="absolute inset-0 rounded-xl peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--primary)]" /><Icon aria-hidden className="mt-0.5 size-4 shrink-0" /><span className="min-w-0"><span className="block text-sm font-bold">{label}</span><span className="mt-1 block text-xs leading-5 text-[var(--text-muted)]">{description}</span></span></label>)}</div>
-          {!detail.actions[decision]?.enabled && <Feedback error>{detail.actions[decision]?.reason || 'راجع الصلاحية والحالة الحالية.'}</Feedback>}
+          <div role="radiogroup" aria-label="الإجراء" className={`grid grid-cols-2 gap-2 ${visibleChoices.length === 4 ? '' : 'sm:grid-cols-3'}`}>{visibleChoices.map(({ value, label, description, icon: Icon }) => <label key={value} className={`relative flex cursor-pointer items-start gap-2 rounded-xl border p-3 transition-colors has-[:disabled]:cursor-not-allowed ${decision === value ? 'border-[var(--primary)] bg-[var(--primary-subtle)]' : 'border-[var(--card-border)] hover:bg-[var(--background)]'}`}><input type="radio" name="review-decision" value={value} checked={decision === value} onChange={() => { setDecision(value); setSaved(null); }} className="peer sr-only" /><span className="absolute inset-0 rounded-xl peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--primary)]" /><Icon aria-hidden className="mt-0.5 size-4 shrink-0" /><span className="min-w-0"><span className="block text-sm font-bold">{label}</span><span className="mt-1 block text-xs leading-5 text-[var(--text-muted)]">{description}</span></span></label>)}</div>
+          {saved === decision ? <Feedback success>حُفظ قرار «{labels[decision]}» وأُضيف إلى سجل القرارات.</Feedback> : !detail.actions[decision]?.enabled && <Feedback error>{detail.actions[decision]?.reason || 'راجع الصلاحية والحالة الحالية.'}</Feedback>}
           <div className="grid gap-5 lg:grid-cols-2"><label className="space-y-2"><span className="text-sm font-semibold">السبب الظاهر للمالك <span className="text-xs font-normal text-[var(--text-subtle)]">{decision === 'approve' ? '(اختياري)' : '(مطلوب)'}</span></span><textarea className={field} rows={3} maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} placeholder="وضّح السبب وما يحتاج المالك إلى تصحيحه…" required={decision !== 'approve'} /></label><label className="space-y-2"><span className="flex items-center gap-1.5 text-sm font-semibold"><LockKeyhole aria-hidden size={14} />ملاحظة داخلية <span className="text-xs font-normal text-[var(--text-subtle)]">(للمراجعين فقط)</span></span><textarea className={field} rows={3} maxLength={4000} value={note} onChange={e => setNote(e.target.value)} placeholder="أضف سياقًا يساعد فريق المراجعة…" /></label></div>
         </fieldset>
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--divider)] bg-[var(--background)] px-5 py-4 sm:px-6"><p className="flex max-w-sm items-start gap-2 text-xs leading-6 text-[var(--text-muted)]"><LockKeyhole aria-hidden className="mt-1 size-3.5 shrink-0" />يُحفظ القرار على النسخة المعروضة. أي تعديل على العقار يستلزم مراجعته مجددًا.</p><button className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--action)] px-5 py-3 text-sm font-bold text-[var(--on-action)] transition-colors hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto" disabled={busy || !ready || !!pending || !detail.actions[decision]?.enabled}>{busy ? <RefreshCw aria-hidden className="size-4 motion-safe:animate-spin" /> : <Send aria-hidden size={16} />}{busy ? 'جارٍ تأكيد النتيجة…' : `تأكيد ${labels[decision]}`}</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--divider)] bg-[var(--background)] px-5 py-4 sm:px-6"><p className="flex max-w-sm items-start gap-2 text-xs leading-6 text-[var(--text-muted)]"><LockKeyhole aria-hidden className="mt-1 size-3.5 shrink-0" />يُحفظ القرار على النسخة المعروضة. أي تعديل على العقار يستلزم مراجعته مجددًا.</p><button className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--action)] px-5 py-3 text-sm font-bold text-[var(--on-action)] transition-colors hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto" disabled={busy || !ready || !!pending || saved === decision || !detail.actions[decision]?.enabled}>{busy ? <RefreshCw aria-hidden className="size-4 motion-safe:animate-spin" /> : saved === decision ? <Check aria-hidden size={16} /> : <Send aria-hidden size={16} />}{busy ? 'جارٍ تأكيد النتيجة…' : saved === decision ? 'حُفظ القرار' : `تأكيد ${labels[decision]}`}</button></div>
       </form>
       <section className={`${card} p-5 sm:p-6`}><h2 className="mb-5 flex items-center gap-2 font-bold"><Clock3 aria-hidden size={18} />سجل القرارات<span className="rounded-full bg-[var(--background)] px-2 py-0.5 text-xs text-[var(--text-muted)]">{number(detail.review_history.length)}</span></h2>{detail.review_history.length === 0 ? <p className="rounded-xl bg-[var(--background)] p-5 text-center text-sm text-[var(--text-subtle)]">لم يُتخذ قرار بشأن هذا العقار بعد.</p> : <ol className="space-y-5 border-s border-[var(--card-border)] ps-5">{detail.review_history.map(row => <li className="relative space-y-2" key={row.id}><span aria-hidden className="absolute -start-[25px] top-1.5 size-2 rounded-full bg-[var(--primary)]" /><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{labels[row.action as PropertyDecision] || row.action}</h3><time dateTime={row.created_at} className="text-xs text-[var(--text-subtle)]">{new Date(row.created_at).toLocaleString('ar-EG-u-nu-latn')}</time></div><p className="text-xs text-[var(--text-subtle)]">نسخة المراجعة {number(row.revision)}</p>{row.reason && <p className="whitespace-pre-wrap text-sm leading-7">{row.reason}</p>}{row.internal_note && <p className="whitespace-pre-wrap rounded-lg bg-[var(--background)] p-3 text-xs leading-6 text-[var(--text-muted)]">ملاحظة داخلية: {row.internal_note}</p>}</li>)}</ol>}</section>
     </>}

@@ -4,6 +4,7 @@ from django.urls import reverse
 
 
 @pytest.mark.django_db
+@override_settings(SOKOUN_ANDROID_APP_LINKS={}, SOKOUN_APPLE_TEAM_ID="")
 def test_app_associations_are_unavailable_without_release_identities(api_client):
     android = api_client.get(reverse("android-asset-links"))
     apple = api_client.get(reverse("apple-app-site-association"))
@@ -50,3 +51,32 @@ def test_app_associations_use_configured_release_identities(api_client):
             "paths": ["/properties/*", "/owners/*"],
         },
     ]
+
+
+@override_settings(
+    SOKOUN_ANDROID_APP_LINKS={
+        "com.app.sukoon.real.estate": ["AA:BB"],
+        "com.app.sokoon.real.estate.dev": [],
+    },
+)
+def test_production_association_does_not_require_optional_dev_identity():
+    from django.test import RequestFactory
+    from core_apps.common.app_associations import android_asset_links
+    import json
+
+    response = android_asset_links(RequestFactory().get("/.well-known/assetlinks.json"))
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "public, max-age=3600"
+    assert [item["target"]["package_name"] for item in json.loads(response.content)] == [
+        "com.app.sukoon.real.estate"
+    ]
+
+
+@override_settings(SOKOUN_ANDROID_APP_LINKS={"com.app.sukoon.real.estate": []})
+def test_empty_signing_configuration_remains_unavailable():
+    from django.test import RequestFactory
+    from core_apps.common.app_associations import android_asset_links
+
+    response = android_asset_links(RequestFactory().get("/.well-known/assetlinks.json"))
+    assert response.status_code == 503
+    assert response.headers["Cache-Control"] == "no-store"

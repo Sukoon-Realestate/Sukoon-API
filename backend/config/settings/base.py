@@ -421,15 +421,21 @@ USE_TZ = True
 IDEMPOTENCY_RETENTION_DAYS = int(getenv("IDEMPOTENCY_RETENTION_DAYS", "30"))
 
 
-def _comma_separated_environment(name):
-    return [value.strip() for value in getenv(name, "").split(",") if value.strip()]
+def _comma_separated_environment(name, default=""):
+    return [value.strip() for value in getenv(name, default).split(",") if value.strip()]
 
 
-# Well-known app-link responses remain unavailable until release signing values are
-# configured. Never substitute debug fingerprints or a placeholder Apple Team ID.
+# Public Play signing certificates verified for the 2026-12-16 Android release.
+# Environment overrides remain available for certificate rotation or disabling links.
+# Never substitute debug fingerprints or a placeholder Apple Team ID.
 SOKOUN_ANDROID_APP_LINKS = {
-    "com.app.sokoon.real.estate": _comma_separated_environment(
-        "SOKOUN_ANDROID_PROD_SHA256_FINGERPRINTS"
+    "com.app.sukoon.real.estate": _comma_separated_environment(
+        "SOKOUN_ANDROID_PROD_SHA256_FINGERPRINTS",
+        (
+            "1C:80:86:AA:8E:75:B2:BF:8F:E5:19:7D:33:9C:D1:6E:A4:DE:A6:EC:BE:55:40:C0:C2:D5:58:27:8C:6F:9D:5A,"
+            "A2:54:A3:A1:BC:FA:5E:CA:96:27:CC:25:98:53:F5:C0:F7:D5:5B:0A:27:17:06:20:28:38:47:D9:A6:48:94:CD,"
+            "D8:08:45:B2:99:AE:36:FA:6C:3B:BB:11:FD:14:EF:49:AA:9E:09:C6:B8:52:14:AC:61:C6:29:F4:BC:23:51:3C"
+        ),
     ),
     "com.app.sokoon.real.estate.dev": _comma_separated_environment(
         "SOKOUN_ANDROID_DEV_SHA256_FINGERPRINTS"

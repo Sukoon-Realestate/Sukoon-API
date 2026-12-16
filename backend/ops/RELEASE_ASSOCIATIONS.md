@@ -1,3 +1,20 @@
+# Android association update — 16 December 2026
+
+Production Android now uses `com.app.sukoon.real.estate`. The public Google Play
+signing certificates recorded in `sokoun/docs/releases/google-play-2026-12-16/signing-fingerprints.json`
+are defaults in backend settings. `SOKOUN_ANDROID_PROD_SHA256_FINGERPRINTS` still
+overrides them; an explicitly empty value disables the production association.
+Remove a stale empty deployment override to use the verified defaults, or set it
+to the values in `release-associations.env.example`.
+
+Only configured packages are emitted, so an absent optional development identity
+no longer blocks production. If all identities are empty the response remains
+503/no-store. Apple identities and paths are unchanged. The historical preparation
+notes below describe the previous release blocker and package name.
+
+Deploy these changes and verify HTTP 200 and the new production package on each
+supported public link host before declaring the live issue resolved.
+
 # App association release preparation
 
 17 November 2026: read-only probes reproduce public 504 responses on both
