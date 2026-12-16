@@ -3,6 +3,7 @@ from django.urls import path, include
 from django.conf import settings
 from core_apps.users.views import PasswordResetConfirmView
 from django.conf.urls.static import static
+from django.views.generic import RedirectView
 from drf_yasg import openapi
 from drf_yasg.views import get_schema_view
 from rest_framework import permissions
@@ -70,7 +71,13 @@ urlpatterns = [
         name="password_reset_confirm",
     ),
     path("password-reset/<str:uid>/<str:token>", PasswordResetConfirmView.as_view()),
-    path("", schema_view.with_ui("redoc", cache_timeout=0), name="schema-redoc"),
+    # The bare API host sends browsers to the website; the API reference lives at /docs/.
+    path(
+        "",
+        RedirectView.as_view(url=settings.PUBLIC_SITE_URL, permanent=False),
+        name="public-site-redirect",
+    ),
+    path("docs/", schema_view.with_ui("redoc", cache_timeout=0), name="schema-redoc"),
     path("api/v1/auth/", include("core_apps.users.urls")),
     path("api/v1/auth/", include("core_apps.users.rest_urls")),
     path("api/v1/profiles/", include("core_apps.profiles.urls")),

@@ -602,6 +602,9 @@ DJOSER = {
 
 SITE_NAME = getenv("SITE_NAME", "Sukoon")
 
+# Opening the API host's root (api.sukoon.rent) in a browser forwards to the public website.
+PUBLIC_SITE_URL = getenv("PUBLIC_SITE_URL", "https://sukoon.rent/")
+
 ## Social Auth Settings
 SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = getenv("GOOGLE_CLIENT_ID")
 SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = getenv("GOOGLE_CLIENT_SECRET")
