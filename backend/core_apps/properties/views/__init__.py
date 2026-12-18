@@ -16,6 +16,8 @@ from .property import (
     PropertyFilterOptionsAPIView,
     PropertyImageDetailAPIView,
     PropertyImageUploadAPIView,
+    PropertyUnitVideoUploadAPIView,
+    PropertyUnitVideoDetailAPIView,
     PropertyListAPIView,
     PropertyNewListAPIView,
     PropertyTypeListAPIView,

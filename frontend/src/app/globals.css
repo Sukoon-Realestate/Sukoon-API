@@ -443,8 +443,9 @@ a, button, input, select, textarea,
   }
 }
 
+/* Loaders fill with the app's accent green (as on the mobile app), mint in dark mode. */
 .logo-loader {
-  --loader-fill: #04a417;
+  --loader-fill: #0a5c18;
   --loader-empty: color-mix(in oklab, var(--foreground) 14%, transparent);
   -webkit-mask: var(--logo) center / contain no-repeat;
   mask: var(--logo) center / contain no-repeat;
@@ -462,6 +463,10 @@ a, button, input, select, textarea,
 
 [data-loading] .splash {
   display: grid;
+}
+
+.dark .logo-loader {
+  --loader-fill: #7fe08d;
 }
 
 [data-loading="out"] .splash {

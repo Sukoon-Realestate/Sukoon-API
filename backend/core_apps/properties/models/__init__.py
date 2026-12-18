@@ -1,4 +1,4 @@
-from .property import Property, PropertyImage, PropertyRequest
+from .property import Property, PropertyImage, PropertyRequest, PropertyUnitVideo
 from .portfolio import (
     ResidentialBuilding,
     ResidentialComplex,

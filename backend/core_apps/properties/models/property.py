@@ -255,6 +255,38 @@ class PropertyRequest(Property):
         default_permissions = ()
 
 
+class PropertyUnitVideo(TimeStampedModel):
+    """A short video of one rented room or bed.
+
+    The listing keeps one property video; these show the rented units. An
+    offer links its videos through the ``video_ids`` key of its
+    ``rental_inventory`` entry, as it links photos through ``media_ids``.
+    """
+
+    property = models.ForeignKey(
+        Property,
+        on_delete=models.CASCADE,
+        related_name="unit_videos",
+        verbose_name=_("Property"),
+    )
+    video = CloudinaryField(
+        folder="properties/unit_videos/",
+        resource_type="video",
+        verbose_name=_("Unit Video"),
+    )
+    video_duration = models.PositiveIntegerField(_("Video Duration (seconds)"))
+    name = models.CharField(_("Name"), max_length=255, blank=True, default="")
+    description = models.TextField(_("Description"), blank=True, default="")
+
+    class Meta:
+        verbose_name = _("Unit Video")
+        verbose_name_plural = _("Unit Videos")
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Unit video for property: {self.property_id}"
+
+
 class PropertyImage(TimeStampedModel):
     position = models.PositiveIntegerField(default=0)
     room_category = models.CharField(max_length=24, default="other", choices=[

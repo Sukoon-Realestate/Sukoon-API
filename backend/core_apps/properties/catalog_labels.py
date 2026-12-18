@@ -15,6 +15,7 @@ PROPERTY_TYPES = {
     "duplex": ("Duplex", "دوبلكس"),
     "room": ("Room", "غرفة"),
     "roof": ("Roof", "روف"),
+    "office": ("Office", "مكتب"),
 }
 
 # Known catalog labels, including the mixed-language records already deployed.

@@ -6,8 +6,8 @@ from decimal import Decimal
 from rest_framework import serializers
 from core_apps.profiles.serializers import CloudinarySerializerField
 from core_apps.common.command_fields import StrictCharField
-from ...listing_media import ListingImageField
-from ...models import Property, PropertyImage, PropertyType
+from ...listing_media import ListingImageField, ListingVideoField
+from ...models import Property, PropertyImage, PropertyType, PropertyUnitVideo
 from ...amenities import property_amenities
 from .property_collection import PropertyCollectionSerializer, stay_rating
 
@@ -87,6 +87,42 @@ class PropertyImageUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PropertyImage
+        fields = ["name", "description"]
+
+
+class PropertyUnitVideoSerializer(serializers.ModelSerializer):
+    """A rented room or bed video, linked from its offer's ``video_ids``."""
+
+    video = ListingVideoField(read_only=True)
+
+    class Meta:
+        model = PropertyUnitVideo
+        fields = ["id", "video", "video_duration", "name", "description", "created_at"]
+        read_only_fields = fields
+
+
+class PropertyUnitVideoUploadSerializer(serializers.Serializer):
+    video = ListingVideoField(required=True)
+    name = StrictCharField(
+        required=False, allow_blank=True, allow_null=True, default="", max_length=255
+    )
+    description = StrictCharField(
+        required=False, allow_blank=True, allow_null=True, default="", max_length=4000
+    )
+
+    def validate_name(self, value):
+        return (value or "").strip()
+
+    def validate_description(self, value):
+        return (value or "").strip()
+
+
+class PropertyUnitVideoUpdateSerializer(serializers.ModelSerializer):
+    name = StrictCharField(required=False, allow_blank=True, max_length=255)
+    description = StrictCharField(required=False, allow_blank=True, max_length=4000)
+
+    class Meta:
+        model = PropertyUnitVideo
         fields = ["name", "description"]
 
 

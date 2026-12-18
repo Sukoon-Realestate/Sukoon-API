@@ -230,7 +230,9 @@ def prepare_cycle_run(run_id, credentials_output=""):
                 defaults={"slug": "cycle-qa-city"},
             )
             kind, _ = PropertyType.objects.get_or_create(
-                slug="cycle-qa-apartment", defaults={"name": "QA apartment"}
+                slug="cycle-qa-apartment",
+                # QA listings only: hidden from the app's property type pickers.
+                defaults={"name": "QA apartment", "is_active": False},
             )
             manifest = {
                 "fixture_version": 2,

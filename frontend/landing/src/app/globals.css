@@ -451,15 +451,21 @@ details[open] > .faq-answer {
   }
 }
 
+/* Loaders fill with the app's accent green (as on the mobile app), mint in dark mode. */
 .logo-loader {
+  --loader-fill: #0a5c18;
   --loader-empty: color-mix(in oklab, var(--color-fg) 14%, transparent);
   -webkit-mask: var(--logo) center / contain no-repeat;
   mask: var(--logo) center / contain no-repeat;
   /* bottom half = filled, top half = empty; sliding the 200%-tall gradient raises the "water line" */
-  background: linear-gradient(to top, var(--color-brand) 0 47%, var(--loader-empty) 53% 100%) 0 100% / 100% 200%;
+  background: linear-gradient(to top, var(--loader-fill) 0 47%, var(--loader-empty) 53% 100%) 0 100% / 100% 200%;
   animation:
     logo-fill 2.6s cubic-bezier(0.45, 0, 0.25, 1) infinite,
     logo-breathe 2.6s ease-in-out infinite;
+}
+
+[data-theme="dark"] .logo-loader {
+  --loader-fill: #7fe08d;
 }
 
 /* A short app launch inside the hero phone, after the page splash lifts. */

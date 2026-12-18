@@ -9,12 +9,13 @@ from core_apps.common.idempotency import (
     response_headers,
 )
 from core_apps.common.renderers import GenericJsonRenderer
-from ...models import Property, PropertyImage
+from ...models import Property, PropertyImage, PropertyUnitVideo
 from ...permissions import IsOwner
 from ...serializers import (
     PropertyImageSerializer,
     PropertyImageUpdateSerializer,
     PropertyImageUploadSerializer,
+    PropertyUnitVideoUploadSerializer,
     PropertyStatisticsSerializer,
     PropertyVisibilitySerializer,
 )
@@ -196,3 +197,61 @@ class PropertyToggleVisibilityAPIView(generics.GenericAPIView):
 
     def patch(self, request, *args, **kwargs):
         return self.post(request, *args, **kwargs)
+
+
+class PropertyUnitVideoUploadAPIView(generics.CreateAPIView):
+    """Upload a video of one rented room or bed (MP4/QuickTime, at most 60 s)."""
+
+    queryset = PropertyUnitVideo.objects.all()
+    serializer_class = PropertyUnitVideoUploadSerializer
+    renderer_classes = [GenericJsonRenderer]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def create(self, request, *args, **kwargs):
+        property_obj = get_object_or_404(
+            Property.objects.all(), id=self.kwargs["property_id"]
+        )
+        if property_obj.owner != request.user and (
+            not getattr(request.user, "is_staff", False)
+        ):
+            raise permissions.exceptions.PermissionDenied(
+                "You are not the owner of this property listing."
+            )
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        from ...services.unit_videos import upload
+        import uuid
+
+        (data, response_status, replayed) = upload(
+            user=request.user,
+            claims=request.auth,
+            property_obj=property_obj,
+            key=get_idempotency_key(request) or str(uuid.uuid4()),
+            data=serializer.validated_data,
+        )
+        return Response(
+            data, status=response_status, headers=response_headers(replayed)
+        )
+
+
+class PropertyUnitVideoDetailAPIView(generics.GenericAPIView):
+    """Rename or delete a unit video. Only the listing owner may change it."""
+
+    renderer_classes = [GenericJsonRenderer]
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["patch", "delete", "options"]
+
+    def patch(self, request, *args, **kwargs):
+        from ...services.unit_videos import update_unit_video
+
+        return Response(
+            update_unit_video(
+                request.user, self.kwargs["id"], request.data, auth=request.auth
+            )
+        )
+
+    def delete(self, request, *args, **kwargs):
+        from ...services.unit_videos import delete_unit_video
+
+        delete_unit_video(request.user, self.kwargs["id"], auth=request.auth)
+        return Response(status=status.HTTP_204_NO_CONTENT)

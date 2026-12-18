@@ -62,6 +62,12 @@ class PropertyDetailSerializer(PropertyPolicyProjection, PropertyDetailMediaMixi
     ownership_proof = serializers.SerializerMethodField()
     rental_inventory = serializers.SerializerMethodField()
     virtual_tours = serializers.SerializerMethodField()
+    unit_videos = serializers.SerializerMethodField()
+
+    def get_unit_videos(self, obj):
+        from .property_list_serializer import PropertyUnitVideoSerializer
+
+        return PropertyUnitVideoSerializer(obj.unit_videos.all(), many=True).data
 
     AMENITY_FIELDS = tuple((field, name) for name, field in PROPERTY_AMENITY_FIELDS.items())
 
@@ -128,6 +134,7 @@ class PropertyDetailSerializer(PropertyPolicyProjection, PropertyDetailMediaMixi
             "availability_confirmed_at",
             "rental_inventory",
             "virtual_tours",
+            "unit_videos",
         ]
         read_only_fields = fields
 

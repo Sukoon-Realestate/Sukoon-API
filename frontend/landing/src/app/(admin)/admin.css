@@ -766,7 +766,7 @@ a.ui-list-title:hover { color: var(--accent); text-decoration: underline; text-u
 @keyframes logoFill { 0% { background-position: 0 0%; } 50%, 70% { background-position: 0 100%; } 100% { background-position: 0 0%; } }
 @keyframes logoBreathe { 0%, 100% { transform: scale(0.97); } 50%, 70% { transform: scale(1); } }
 .logo-loader {
-  --loader-fill: var(--brand);
+  --loader-fill: #0a5c18;
   --loader-empty: color-mix(in oklab, var(--text) 14%, transparent);
   -webkit-mask: var(--logo) center / contain no-repeat;
   mask: var(--logo) center / contain no-repeat;
@@ -777,6 +777,7 @@ a.ui-list-title:hover { color: var(--accent); text-decoration: underline; text-u
 /* ! Splash only shows while html[data-loading] is set by the init script. */
 .splash { display: none; }
 [data-loading] .splash { display: grid; }
+.dark .logo-loader { --loader-fill: #7fe08d; }
 [data-loading="out"] .splash { opacity: 0; visibility: hidden; transition: opacity 0.5s ease, visibility 0s linear 0.5s; }
 /* Hold the dashboard's own entrance animations until the splash lifts. */
 [data-loading="on"] body > :not(.splash), [data-loading="on"] body > :not(.splash) * { animation-play-state: paused !important; }

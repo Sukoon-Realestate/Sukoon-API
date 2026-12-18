@@ -134,7 +134,7 @@ class PropertyDetailAPIView(generics.RetrieveUpdateAPIView):
             "governorate",
             "city",
             "city__governorate",
-        ).prefetch_related("images")
+        ).prefetch_related("images", "unit_videos")
         request_user = self.request.user
         # Split/merge predecessors remain historical identities, never public
         # offers. Contract participants retain their canonical lease documents.

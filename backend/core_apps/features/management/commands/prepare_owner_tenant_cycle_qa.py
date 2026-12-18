@@ -251,7 +251,9 @@ class Command(BaseCommand):
                 defaults={"slug": "cycle-qa-city"},
             )
             kind, _ = PropertyType.objects.get_or_create(
-                slug="cycle-qa-apartment", defaults={"name": "QA apartment"}
+                slug="cycle-qa-apartment",
+                # QA listings only: hidden from the app's property type pickers.
+                defaults={"name": "QA apartment", "is_active": False},
             )
             location = {"city": city, "governorate": gov, "property_type": kind}
             prop = self._property(
