@@ -61,6 +61,7 @@ class AdminPropertyItemSerializer(serializers.ModelSerializer):
             Property.Status.UNDER_REVIEW: "قيد المراجعة",
             Property.Status.NEEDS_REVISION: "تعديل",
             Property.Status.HIDDEN: "مخفي",
+            Property.Status.AWAITING_AVAILABILITY: "بانتظار مواعيد المعاينة",
         }
         return (
             "محظور"

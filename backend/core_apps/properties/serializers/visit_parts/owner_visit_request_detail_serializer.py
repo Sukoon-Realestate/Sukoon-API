@@ -20,11 +20,13 @@ class OwnerVisitRequestDetailSerializer(
     """
 
     include_agreed_schedule = True
+    include_viewing_dates = True
 
     tenant = serializers.SerializerMethodField()
     property = serializers.SerializerMethodField()
     status_label = serializers.SerializerMethodField()
     actions = serializers.SerializerMethodField()
+    schedule = serializers.SerializerMethodField()
 
     class Meta:
         model = PropertyVisit
@@ -36,6 +38,7 @@ class OwnerVisitRequestDetailSerializer(
             "status",
             "status_label",
             "actions",
+            "schedule",
             "created_at",
         ]
         read_only_fields = fields
@@ -95,13 +98,25 @@ class OwnerVisitRequestDetailSerializer(
         return table.get(obj.status, obj.status)
 
     def get_actions(self, obj: PropertyVisit):
+        from ...services.viewing_dates import awaiting
+
         is_pending = obj.status == PropertyVisit.Status.PENDING
         is_confirmed = obj.status == PropertyVisit.Status.CONFIRMED
+        turn = awaiting(obj)
         return {
-            "can_accept": is_pending,
+            "can_accept": is_pending and turn != "tenant",
             "can_reject": is_pending,
+            "can_counter": turn == "owner",
+            "waiting_for_tenant": turn == "tenant",
             "can_chat": is_confirmed,
         }
+
+    def get_schedule(self, obj: PropertyVisit):
+        from .visit_schedule import schedule_projection
+
+        return schedule_projection(
+            obj, self._lang(), include_dates=self.include_viewing_dates
+        )
 
 
 class OwnerVisitRejectSerializer(serializers.Serializer):

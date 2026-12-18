@@ -63,6 +63,13 @@ class PropertyDetailSerializer(PropertyPolicyProjection, PropertyDetailMediaMixi
     rental_inventory = serializers.SerializerMethodField()
     virtual_tours = serializers.SerializerMethodField()
     unit_videos = serializers.SerializerMethodField()
+    viewing_dates = serializers.SerializerMethodField()
+    viewing_note = serializers.CharField(read_only=True)
+
+    def get_viewing_dates(self, obj):
+        from ...services.viewing_dates import public_projection
+
+        return public_projection(obj)["dates"]
 
     def get_unit_videos(self, obj):
         from .property_list_serializer import PropertyUnitVideoSerializer
@@ -135,6 +142,8 @@ class PropertyDetailSerializer(PropertyPolicyProjection, PropertyDetailMediaMixi
             "rental_inventory",
             "virtual_tours",
             "unit_videos",
+            "viewing_dates",
+            "viewing_note",
         ]
         read_only_fields = fields
 

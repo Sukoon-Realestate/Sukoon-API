@@ -31,6 +31,8 @@ class TenantVisitRequestSerializer(PostVisitContextMixin, serializers.ModelSeria
     status_label = serializers.SerializerMethodField()
     actions = serializers.SerializerMethodField()
     alternative_search_filters = serializers.SerializerMethodField()
+    schedule = serializers.SerializerMethodField()
+    include_viewing_dates = False
 
     class Meta:
         model = PropertyVisit
@@ -43,6 +45,7 @@ class TenantVisitRequestSerializer(PostVisitContextMixin, serializers.ModelSeria
             "note",
             "created_at",
             "actions",
+            "schedule",
             "alternative_search_filters",
         ]
         read_only_fields = fields
@@ -70,11 +73,25 @@ class TenantVisitRequestSerializer(PostVisitContextMixin, serializers.ModelSeria
         table = _ENGLISH_REQUEST_STATUS if lang == "en" else _ARABIC_REQUEST_STATUS
         return table.get(obj.status, obj.status)
 
+    def get_schedule(self, obj):
+        from .visit_schedule import schedule_projection
+
+        return schedule_projection(
+            obj, self._lang(), include_dates=self.include_viewing_dates
+        )
+
     def get_actions(self, obj):
         from ...services.viewing_access import participant
+        from ...services.viewing_dates import awaiting
 
         current_attendee = participant(obj, self.context["request"].user)
+        own_turn = (
+            awaiting(obj) == "tenant"
+            and obj.tenant_id == self.context["request"].user.pk
+        )
         return {
+            "can_accept_time": own_turn,
+            "can_counter": own_turn,
             "can_cancel": obj.status
             in (PropertyVisit.Status.PENDING, PropertyVisit.Status.CONFIRMED)
             and current_attendee
@@ -97,6 +114,7 @@ class TenantVisitRequestSerializer(PostVisitContextMixin, serializers.ModelSeria
 
 class TenantVisitRequestDetailSerializer(TenantVisitRequestSerializer):
     include_agreed_schedule = True
+    include_viewing_dates = True
 
     owner = serializers.SerializerMethodField()
     note = serializers.CharField(read_only=True)

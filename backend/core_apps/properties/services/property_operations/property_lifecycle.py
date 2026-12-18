@@ -81,7 +81,9 @@ class PropertyLifecycleMixin:
             property_obj.status = Property.Status.HIDDEN
         else:
             if property_obj.is_verified:
-                property_obj.status = Property.Status.VERIFIED
+                from ..viewing_dates import published_status
+
+                property_obj.status = published_status(property_obj)
             else:
                 property_obj.status = Property.Status.UNDER_REVIEW
 

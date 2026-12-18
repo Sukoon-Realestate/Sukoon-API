@@ -119,7 +119,8 @@ class PostVisitContextMixin:
             output.update(visit_context(instance, request.user))
             output["stay_preferences"] = instance.stay_preferences
             if (self.include_agreed_schedule and instance.visit_date is not None
-                    and instance.visit_time is not None):
+                    and instance.visit_time is not None
+                    and instance.status == PropertyVisit.Status.CONFIRMED):
                 from .tenant_visit_request_serializer import (
                     _format_full_date, _format_time_clock, _format_owner_schedule_label,
                 )

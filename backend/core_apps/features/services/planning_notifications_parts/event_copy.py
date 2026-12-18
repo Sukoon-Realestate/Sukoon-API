@@ -304,9 +304,33 @@ def event_copy(event):
             id=event.destination["target_id"], owner=event.recipient
         ).exists():
             raise NotFound()
+        awaiting_dates = Property.objects.filter(
+            id=event.destination["target_id"],
+            status=Property.Status.AWAITING_AVAILABILITY,
+        ).exists()
+        copy = (
+            {
+                "title": "تمت الموافقة على عقارك / Your property was approved",
+                "body": "أضف مواعيد المعاينة لنشر العقار / Add viewing dates to publish it.",
+            }
+            if awaiting_dates
+            else {
+                "title": "تحديث مراجعة العقار / Property review update",
+                "body": "افتح العقار لعرض حالته الحالية وسبب القرار وتاريخه / Open the property for its current status and review history.",
+            }
+        )
+    elif event.destination.get("event_kind") == "viewing_dates_passed":
+        from core_apps.properties.models import Property
+
+        if not Property.objects.filter(
+            id=event.destination["target_id"],
+            owner=event.recipient,
+            retired_at__isnull=True,
+        ).exists():
+            raise NotFound()
         copy = {
-            "title": "تحديث مراجعة العقار / Property review update",
-            "body": "افتح العقار لعرض حالته الحالية وسبب القرار وتاريخه / Open the property for its current status and review history.",
+            "title": "انتهى موعد معاينة / A viewing window has passed",
+            "body": "حدّث مواعيد المعاينة ليختار المستأجرون موعدًا جديدًا / Update your viewing dates so tenants can pick a new one.",
         }
     else:
         planning_subject(event.recipient, event.destination["target_id"])

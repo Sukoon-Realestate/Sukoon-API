@@ -99,9 +99,19 @@ class VisitBookingMixin:
         )
 
         assert_habitable(property_obj, validated_data.get("offer_snapshot", {}))
-        # Scheduling is agreed in chat. Ignore legacy appointment fields.
+        # The tenant picks one of the owner's viewing windows or suggests one.
         validated_data.pop("visit_date", None)
         validated_data.pop("visit_time", None)
+        from ...viewing_dates import apply_request_schedule
+
+        apply_request_schedule(
+            property_obj,
+            {
+                "availability_slot_id": validated_data.pop("availability_slot_id", None),
+                "proposed_time": validated_data.pop("proposed_time", None),
+            },
+            validated_data,
+        )
         if PropertyVisit.objects.filter(
             tenant=tenant,
             property=property_obj,

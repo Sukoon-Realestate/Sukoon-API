@@ -69,6 +69,7 @@ class TestTenantVisitRequestScreens:
             "created_at",
             "status_label",
             "actions",
+            "schedule",
             "alternative_search_filters",
             "revision",
             "offer_id",
@@ -87,6 +88,8 @@ class TestTenantVisitRequestScreens:
         assert card["owner"]["name"] == another_user.get_full_name
         assert card["status_label"] == "مقبول"
         assert card["actions"] == {
+            "can_accept_time": False,
+            "can_counter": False,
             "can_cancel": True,
             "can_chat": True,
             "can_review": False,

@@ -62,6 +62,26 @@ class PropertyVisit(NewAccountBusinessMixin, TimeStampedModel):
     context_kind = models.CharField(max_length=24, default="personal")
     visit_date = models.DateField(_("Visit Date"), null=True, blank=True)
     visit_time = models.TimeField(_("Visit Time"), null=True, blank=True)
+    # Requested/agreed viewing window: visit_time is its start.
+    visit_end_time = models.TimeField(_("Visit End Time"), null=True, blank=True)
+    schedule_source = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        choices=[
+            ("availability", "Owner availability"),
+            ("tenant_counter", "Tenant suggestion"),
+            ("owner_counter", "Owner suggestion"),
+        ],
+    )
+    availability_slot = models.ForeignKey(
+        "OwnerAvailabilitySlot",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="requested_visits",
+    )
+    schedule_history = models.JSONField(default=list, blank=True)
     status = models.CharField(
         _("Status"),
         max_length=20,
@@ -96,6 +116,7 @@ class PropertyVisit(NewAccountBusinessMixin, TimeStampedModel):
             fields = {
                 "visit_date",
                 "visit_time",
+                "visit_end_time",
                 "status",
                 "property_id",
                 "tenant_id",
@@ -254,6 +275,9 @@ class OwnerAvailabilitySlot(TimeStampedModel):
     )
     date = models.DateField(_("Date"))
     time = models.TimeField(_("Time"))
+    # Viewing window end; legacy weekly slots have none (a single start time).
+    end_time = models.TimeField(_("End Time"), null=True, blank=True)
+    passed_notified_at = models.DateTimeField(null=True, blank=True)
     is_enabled = models.BooleanField(_("Is Enabled"), default=True)
 
     class Meta:

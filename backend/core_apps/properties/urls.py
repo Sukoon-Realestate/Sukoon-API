@@ -62,6 +62,7 @@ from .views.saved_search_reads import AcknowledgeSavedSearchAPIView
 from .views.owner_draft_review import OwnerDraftReviewAPIView
 from .views.availability_closures import AvailabilityClosuresAPIView
 from .views.viewing_times import ViewingTimesAPIView
+from .views.viewing_dates import OwnerViewingDatesAPIView, VisitScheduleAPIView
 from .views.viewing_arrival import ViewingArrivalAPIView
 from .views.viewing_day_plan import ViewingDayPlanAPIView
 from .views.viewing_message_context import ViewingMessageContextAPIView
@@ -107,6 +108,16 @@ urlpatterns = [
     path(
         "owner/properties/<uuid:property_id>/availability/",
         OwnerAvailabilityAPIView.as_view(),
+    ),
+    path(
+        "owner/properties/<uuid:property_id>/viewing-dates/",
+        OwnerViewingDatesAPIView.as_view(),
+        name="owner-viewing-dates",
+    ),
+    path(
+        "visits/<uuid:id>/schedule/",
+        VisitScheduleAPIView.as_view(),
+        name="visit-schedule",
     ),
     path("owners/<uuid:identity>/profile/", PublicOwnerProfileView.as_view()),
     path("owners/<uuid:identity>/listings/", PublicOwnerListingsView.as_view()),

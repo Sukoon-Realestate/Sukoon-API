@@ -206,7 +206,10 @@ def decide(
         prop.is_verified = action == "approve"
         prop.moderation_reason = reason
         if action == "approve":
-            prop.status = Property.Status.VERIFIED
+            from .viewing_dates import published_status
+
+            # Published only once the owner has added viewing dates.
+            prop.status = published_status(prop)
         elif action in {"reject", "request_revision"}:
             prop.status = Property.Status.NEEDS_REVISION
         elif action == "block":

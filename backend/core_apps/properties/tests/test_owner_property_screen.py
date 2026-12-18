@@ -309,6 +309,9 @@ class TestPropertyVisibilityToggleAPI:
             status=Property.Status.VERIFIED,
             is_verified=True,
         )
+        from .viewing_support import add_viewing_date
+
+        add_viewing_date(prop)
         url = reverse("property-toggle-visibility", kwargs={"id": prop.id})
 
         # 1. Toggle to hidden

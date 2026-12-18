@@ -15,7 +15,7 @@ const card = 'rounded-[14px] border border-[var(--line)] bg-[var(--surface)]';
 const field = 'block w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-3 text-sm leading-6 placeholder:text-[var(--text-subtle)] disabled:opacity-50';
 const number = (value: number) => value.toLocaleString('ar-EG-u-nu-latn');
 const period = (value?: string) => ({ monthly: 'شهريًا', daily: 'يوميًا', weekly: 'أسبوعيًا', yearly: 'سنويًا' }[value || ''] || value || '');
-const statusLabel = (value: string) => ({ under_review: 'قيد المراجعة', pending: 'قيد المراجعة', needs_revision: 'يحتاج تعديلًا', verified: 'معتمد', approved: 'معتمد', rejected: 'مرفوض', hidden: 'مخفي', blocked: 'محظور' }[value] || value);
+const statusLabel = (value: string) => ({ under_review: 'قيد المراجعة', pending: 'قيد المراجعة', needs_revision: 'يحتاج تعديلًا', verified: 'معتمد', approved: 'معتمد', rejected: 'مرفوض', hidden: 'مخفي', blocked: 'محظور', awaiting_dates: 'بانتظار مواعيد المعاينة' }[value] || value);
 
 const snapshotLabels: Record<string, string> = {
   id: 'معرّف العقار',

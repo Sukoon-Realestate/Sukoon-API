@@ -30,7 +30,9 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def listing(user, apartment_type, cairo_governorate, cairo_city):
-    return Property.objects.create(
+    from .viewing_support import add_viewing_date
+
+    prop = Property.objects.create(
         owner=user,
         title="Original submission",
         price=3000,
@@ -39,6 +41,8 @@ def listing(user, apartment_type, cairo_governorate, cairo_city):
         city=cairo_city,
         district="Nasr City",
     )
+    add_viewing_date(prop)  # Approval publishes only listings with viewing dates.
+    return prop
 
 
 def review(listing, reviewer, action="approve", **kw):

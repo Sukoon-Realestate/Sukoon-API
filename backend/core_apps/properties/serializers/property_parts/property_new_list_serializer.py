@@ -118,6 +118,7 @@ class MyPropertyListSerializer(PropertyPolicyProjection, serializers.ModelSerial
     visits_count = serializers.IntegerField(read_only=True)
     rental_scopes = serializers.SerializerMethodField()
     manageable_offer_count = serializers.SerializerMethodField()
+    viewing_dates_state = serializers.SerializerMethodField()
 
     class Meta:
         model = Property
@@ -141,7 +142,13 @@ class MyPropertyListSerializer(PropertyPolicyProjection, serializers.ModelSerial
             "visits_count",
             "rental_scopes",
             "manageable_offer_count",
+            "viewing_dates_state",
         ]
+
+    def get_viewing_dates_state(self, obj):
+        from ...services.viewing_dates import annotated_state
+
+        return annotated_state(obj)
 
     def get_rental_scopes(self, obj):
         return [scope for scope in obj.rental_scopes.strip(",").split(",") if scope]

@@ -46,6 +46,7 @@ def get_admin_property_detail(property_id, *, reviewer=None):
         Property.Status.UNDER_REVIEW: "قيد المراجعة",
         Property.Status.NEEDS_REVISION: "تعديل",
         Property.Status.HIDDEN: "مخفي",
+        Property.Status.AWAITING_AVAILABILITY: "بانتظار مواعيد المعاينة",
     }
 
     images_urls = []

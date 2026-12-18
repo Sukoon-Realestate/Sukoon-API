@@ -119,6 +119,9 @@ def test_hidden_listing_is_not_exposed_by_saved_or_image_endpoints(
     SavedProperty.objects.create(user=listing.owner, property=listing)
     image = PropertyImage.objects.create(property=listing, image="sample")
     from core_apps.properties.services.moderation import decide, version
+    from .viewing_support import add_viewing_date
+
+    add_viewing_date(listing)
 
     listing.refresh_from_db()
     decide(

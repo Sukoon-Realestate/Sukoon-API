@@ -32,6 +32,11 @@ def authorize(event):
     # Existing queued events retain their identity and acquire the authoritative
     # recipient context when sent. Their older revision is history, not authority.
     event.destination.update(workspace=scope, schema_version="1")
+    if event.destination.get("change") == "time_countered":
+        return {
+            "title": "موعد معاينة مقترح / New viewing time suggested",
+            "body": "اقترح الطرف الآخر موعدًا جديدًا للمعاينة. افتح الطلب للرد. / The other side suggested a new viewing time. Open the request to answer.",
+        }
     return {
         "title": "تحديث المعاينة / Viewing update",
         "body": "افتح المعاينة لمراجعة حالتها الحالية وسجل التغيير. / Open the viewing for its current state and change history.",

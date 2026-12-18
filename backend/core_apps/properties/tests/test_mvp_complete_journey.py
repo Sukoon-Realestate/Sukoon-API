@@ -57,6 +57,20 @@ def test_owner_to_individual_viewing_and_direct_chat_is_one_scoped_journey(
     approved = staff.post(reverse('admin-property-approve', kwargs={'property_id': prop.id}),
         {'expected_version': review.data['review_version']}, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
     assert approved.status_code == 200, approved.data
+    # Approved but unpublished until the owner adds viewing dates.
+    prop.refresh_from_db()
+    assert prop.status == Property.Status.AWAITING_AVAILABILITY
+    assert renter.get(reverse('property-detail', kwargs={'id': prop.id})).status_code == 404
+    first_day = timezone.localdate() + timedelta(days=3)
+    dates = owner.put(
+        reverse('owner-viewing-dates', kwargs={'property_id': prop.id}),
+        {'dates': [{'date': str(first_day), 'start': '17:00', 'end': '19:00'}],
+         'note': 'Ring the bell at the side gate'},
+        format='json',
+    )
+    assert dates.status_code == 200, dates.data
+    prop.refresh_from_db()
+    assert prop.status == Property.Status.VERIFIED
     results = renter.get(reverse('property-list'), {'search': prop.title})
     assert results.status_code == 200, results.data
     assert str(prop.id) in {str(row['id']) for row in results.data['results']}
@@ -70,7 +84,7 @@ def test_owner_to_individual_viewing_and_direct_chat_is_one_scoped_journey(
     availability_path = f'/api/v1/properties/owner/properties/{prop.id}/availability/'
     weekly = {'week_start': str(week), 'slots': [{'weekday': day.isoweekday(), 'time': '13:00'}]}
     preview = owner.post(availability_path, weekly, format='json')
-    assert preview.status_code == 200 and not OwnerAvailabilitySlot.objects.exists()
+    assert preview.status_code == 200 and OwnerAvailabilitySlot.objects.count() == 1
     applied = owner.put(availability_path, {**weekly, 'revision': preview.data['revision']}, format='json')
     assert applied.status_code == 200
     booking_path = reverse('property-visit-create', kwargs={'property_id': prop.id})
@@ -100,7 +114,8 @@ def test_owner_to_individual_viewing_and_direct_chat_is_one_scoped_journey(
         'request_key': str(uuid4()), 'action': 'propose',
         'expected_visit_revision': times.data['visit_revision'],
         'availability_revision': times.data['availability_revision'],
-        'slot_ids': [times.data['slots'][0]['id']],
+        'slot_ids': [next(slot['id'] for slot in times.data['slots']
+                          if slot['date'] == str(day) and slot['time'] == '13:00')],
     }, format='json')
     assert proposed.status_code == 200, proposed.data
     visit.refresh_from_db()

@@ -80,6 +80,9 @@ def availability(visit):
                 "id": str(slot.id),
                 "date": slot.date.isoformat(),
                 "time": slot.time.strftime("%H:%M"),
+                "end_time": (
+                    slot.end_time.strftime("%H:%M") if slot.end_time else None
+                ),
                 "starts_at": at.isoformat(),
             }
         )
@@ -122,6 +125,9 @@ def snapshot(visit):
         "visit_revision": visit.revision,
         "date": visit.visit_date.isoformat() if visit.visit_date else None,
         "time": visit.visit_time.strftime("%H:%M") if visit.visit_time else None,
+        "end_time": (
+            visit.visit_end_time.strftime("%H:%M") if visit.visit_end_time else None
+        ),
         "timezone": "Africa/Cairo",
         "can_propose": visit.status == "confirmed"
         and not visit.participant_decisions.exists()
@@ -267,7 +273,19 @@ def command(visit, actor, body):
                 .time()
                 .replace(tzinfo=None)
             )
-            visit.save(update_fields=["visit_date", "visit_time", "updated_at"])
+            visit.visit_end_time = (
+                datetime.strptime(selected["end_time"], "%H:%M").time()
+                if selected.get("end_time")
+                else None
+            )
+            visit.save(
+                update_fields=[
+                    "visit_date",
+                    "visit_time",
+                    "visit_end_time",
+                    "updated_at",
+                ]
+            )
             row.selected_slot = selected["id"]
             row.state = "accepted"
             visit.time_proposals.filter(state="open").exclude(pk=row.pk).update(

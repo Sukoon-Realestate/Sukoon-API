@@ -5,7 +5,7 @@ instead of editing by hand. Per-route detail (methods, auth/permission/throttle/
 schema hints, MVP availability per method, aliases, signals and referencing test files) is in
 [evidence/sprint-00/route-matrix.json](evidence/sprint-00/route-matrix.json).
 
-**798 API patterns**, 193 sharing a handler with another pattern (aliases/format variants). Styles: 772 DRF CBV, 22 DRF viewset, 2 Django CBV, 2 framework-generated DRF CBV.
+**802 API patterns**, 193 sharing a handler with another pattern (aliases/format variants). Styles: 776 DRF CBV, 22 DRF viewset, 2 Django CBV, 2 framework-generated DRF CBV.
 
 How to read the columns:
 
@@ -45,6 +45,7 @@ How to read the columns:
 | `api/admin/system` | 6 | Area 6 — Admin/shared/config | 10 | 0 | GET, POST | DRF CBV 6 | CookieAuthentication | IsSystemOwner | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
 | `api/admin/users` | 7 | Area 6 — Admin/shared/config | 10 | 6 | GET, POST | DRF CBV 7 | CookieAuthentication | IsUserManager | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | `api/advertising` | 7 | Area 4 — Commerce/providers/advertising | 08 | 0 | GET, POST | DRF CBV 7 | CookieAuthentication | AllowAny<br>IsAuthenticated | 7 | 1 | 3 | 0 | 1 | 1 | 7 |
+| `api/app-config` | 1 | Framework-generated (router root); owned with Area 1 | — | 0 | GET | DRF CBV 1 | — | AllowAny | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `api/auth` | 2 | Framework-generated (router root); owned with Area 1 | — | 2 | GET | framework-generated DRF CBV 2 | CookieAuthentication | IsAuthenticated | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | `api/auth/^o` | 1 | Area 1 — Identity/profiles | 05 | 0 | GET, POST | DRF CBV 1 | CookieAuthentication | AllowAny | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
 | `api/auth/^users` | 21 | Area 1 — Identity/profiles | 05 | 21 | DELETE, GET, PATCH, POST, PUT | DRF viewset 21 | CookieAuthentication | CurrentUserOrAdmin | 0 | 0 | 0 | 21 | 0 | 0 | 21 |
@@ -203,7 +204,7 @@ How to read the columns:
 | `api/pages` | 5 | Area 6 — Admin/shared/config | 10 | 0 | GET | DRF CBV 5 | CookieAuthentication | AllowAny | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | `api/payments` | 3 | Area 4 — Commerce/providers/advertising | 08 | 0 | GET, POST | DRF CBV 1; Django CBV 2 | — | AllowAny<br>— | 1 | 0 | 0 | 0 | 1 | 0 | 0 |
 | `api/profiles` | 16 | Area 1 — Identity/profiles | 05 | 1 | DELETE, GET, PATCH, POST, PUT | DRF CBV 16 | CookieAuthentication | IsAuthenticated | 3 | 0 | 2 | 0 | 4 | 1 | 0 |
-| `api/properties` | 73 | Area 2 — Properties/visits/tours | 06 | 12 | DELETE, GET, PATCH, POST, PUT | DRF CBV 73 | CookieAuthentication | AllowAny<br>IsAuthenticated<br>IsAuthenticated, IsOwner<br>IsAuthenticated, IsOwnerOrReadOnly<br>IsAuthenticated, IsTenantOrPropertyOwner<br>IsAuthenticatedOrReadOnly | 5 | 1 | 12 | 9 | 13 | 0 | 3 |
+| `api/properties` | 76 | Area 2 — Properties/visits/tours | 06 | 12 | DELETE, GET, PATCH, POST, PUT | DRF CBV 76 | CookieAuthentication | AllowAny<br>IsAuthenticated<br>IsAuthenticated, IsOwner<br>IsAuthenticated, IsOwnerOrReadOnly<br>IsAuthenticated, IsTenantOrPropertyOwner<br>IsAuthenticatedOrReadOnly | 5 | 1 | 13 | 9 | 13 | 0 | 3 |
 | `api/property-captures` | 15 | Area 2 — Properties/visits/tours | 06 | 0 | DELETE, GET, PATCH, POST, PUT | DRF CBV 15 | CookieAuthentication | IsAuthenticated | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `api/residential-assets` | 20 | Area 2 — Properties/visits/tours | 06 | 20 | DELETE, GET, PATCH, POST | DRF CBV 20 | CookieAuthentication | AllowAny<br>IsAuthenticated | 0 | 0 | 0 | 0 | 2 | 0 | 10 |
 | `api/support` | 10 | Area 5 — Communication/support | 09 | 0 | DELETE, GET, POST | DRF CBV 10 | CookieAuthentication<br>CookieAuthentication, SessionAuthentication | AllowAny<br>IsAuthenticated | 0 | 2 | 4 | 1 | 5 | 2 | 0 |

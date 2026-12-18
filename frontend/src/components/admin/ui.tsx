@@ -14,7 +14,7 @@ const TONES: Record<Exclude<Tone, 'accent'>, string[]> = {
   success: ['نشط', 'موثق', 'موثّق', 'مقبول', 'معتمد', 'مكتمل', 'محلول', 'مدفوع', 'ناجح', 'منشور', 'مرسل', 'تعمل', 'سليم', 'متاح', 'مفعل', 'مفعّل',
     'approved', 'verified', 'active', 'resolved', 'completed', 'succeeded', 'success', 'paid', 'published', 'sent', 'healthy', 'ok', 'operational', 'enabled', 'accepted', 'settled'],
   warning: ['قيد المراجعة', 'انتظار المراجعة', 'بانتظار المراجعة', 'قيد المعالجة', 'معلق', 'مُعلّق', 'موقوف', 'موقوف مؤقتاً', 'تعديل', 'طلب تعديل', 'يحتاج تعديلًا', 'متوسط', 'مجدول', 'قيد التنفيذ', 'جزئي',
-    'pending', 'under_review', 'in_progress', 'processing', 'suspended', 'needs_revision', 'scheduled', 'degraded', 'medium', 'partial', 'awaiting', 'queued', 'review'],
+    'pending', 'under_review', 'in_progress', 'processing', 'suspended', 'needs_revision', 'awaiting_dates', 'scheduled', 'degraded', 'medium', 'partial', 'awaiting', 'queued', 'review'],
   error: ['مرفوض', 'محظور', 'فشل', 'فاشل', 'عالي', 'خطأ', 'متوقف', 'حرج', 'مرتجع', 'مسترد',
     'rejected', 'banned', 'blocked', 'failed', 'failure', 'error', 'down', 'critical', 'high', 'urgent', 'refunded', 'reversed', 'unhealthy'],
   info: ['مفتوح', 'جديد', 'open', 'new', 'info', 'submitted', 'مُقدّم'],

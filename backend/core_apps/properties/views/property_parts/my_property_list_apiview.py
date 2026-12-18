@@ -55,6 +55,9 @@ class MyPropertyListAPIView(generics.ListAPIView):
             # ! explicitly so pagination stays stable
             .order_by("-created_at")
         )
+        from ...services.viewing_dates import with_dates_state
+
+        queryset = with_dates_state(queryset)
         if self.request.query_params.get("housing_offer_eligible") == "true":
             from core_apps.features.services.planning_parts.selection_payload import (
                 public_properties,
@@ -103,7 +106,11 @@ class MyPropertyListAPIView(generics.ListAPIView):
             if selected not in Property.Status.values:
                 from rest_framework.exceptions import ValidationError
                 raise ValidationError({"status": "Choose a supported property status."})
-            queryset = queryset.filter(status=selected, moderation_blocked=False)
+            # Approved listings waiting for viewing dates belong with accepted ones.
+            statuses = [selected]
+            if selected == Property.Status.VERIFIED:
+                statuses.append(Property.Status.AWAITING_AVAILABILITY)
+            queryset = queryset.filter(status__in=statuses, moderation_blocked=False)
         rental_scope = self.request.query_params.get("rental_scope")
         if rental_scope:
             if rental_scope not in {"entire_property", "room", "room_group", "bed"}:

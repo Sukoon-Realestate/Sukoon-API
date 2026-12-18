@@ -100,7 +100,7 @@ def test_reviewer_adds_typed_district_to_catalog_then_approves(listing, superuse
     assert capabilities(listing, superuser)["approve"]["enabled"]
     _approve(listing, superuser)
     listing.refresh_from_db()
-    assert listing.status == Property.Status.VERIFIED
+    assert listing.status == Property.Status.AWAITING_AVAILABILITY
 
 
 def test_reviewer_links_existing_district(listing, superuser):

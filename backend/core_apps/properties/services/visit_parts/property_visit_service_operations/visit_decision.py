@@ -116,8 +116,14 @@ class VisitDecisionMixin:
 
     @classmethod
     @transaction.atomic
-    def accept_visit(cls, user, visit_obj):
-        """Atomically accept a visit and persist its reciprocal contact grant."""
+    def accept_visit(cls, user, visit_obj, *, agreed_by_tenant=False):
+        """Atomically accept a visit and persist its reciprocal contact grant.
+
+        The owner accepts the tenant's time; when the owner suggested the time,
+        the tenant's agreement (agreed_by_tenant) confirms it on the owner's behalf.
+        """
+        from ...viewing_dates import awaiting
+
         visit = (
             PropertyVisit.objects.select_for_update(of=("self",))
             .select_related("property", "property__owner", "property__city", "tenant")
@@ -126,6 +132,10 @@ class VisitDecisionMixin:
         if visit.property.owner != user:
             raise PermissionDenied(
                 _("You do not have permission to accept this visit.")
+            )
+        if awaiting(visit) == "tenant" and not agreed_by_tenant:
+            raise ValidationError(
+                _("Wait for the tenant to answer the time you suggested.")
             )
         if visit.accepted_at:
             return visit
@@ -182,8 +192,16 @@ class VisitDecisionMixin:
             notification_data["conversation_id"] = str(conversation.id)
         title = "تم قبول طلب زيارتك"
         body = f"وافق المالك {owner_name} على طلب الزيارة. تواصل مع المالك داخل محادثة سكون للحفاظ على خصوصيتك وتوثيق اتفاقك."
+        recipient = visit.tenant
+        if agreed_by_tenant:
+            # The tenant just agreed to the owner's time; tell the owner instead.
+            tenant_name = visit.tenant.get_full_name or visit.tenant.email.split("@")[0]
+            recipient = visit.property.owner
+            title = "تم تأكيد موعد المعاينة"
+            body = f"وافق {tenant_name} على الموعد الذي اقترحته لمعاينة {visit.property.title}."
+            notification_data["workspace"] = "owner"
         notification = NotificationService.create_notification(
-            user=visit.tenant,
+            user=recipient,
             notification_type=Notification.NotificationType.VISIT_ACCEPTED,
             title=title,
             body=body,

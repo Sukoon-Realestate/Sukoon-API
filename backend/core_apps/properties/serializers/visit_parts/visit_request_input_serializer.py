@@ -1,4 +1,4 @@
-"""Visit request inputs; timing is coordinated by the participants in chat."""
+"""Visit request inputs: a note plus one owner viewing window or a suggested one."""
 
 from datetime import date
 from django.utils import timezone
@@ -69,6 +69,13 @@ class PropertyVisitCreateSerializer(serializers.ModelSerializer):
     expected_offer_revision = serializers.IntegerField(
         required=False, write_only=True, min_value=1
     )
+    # Validated against the property under its lock in viewing_dates.
+    availability_slot_id = serializers.UUIDField(
+        required=False, allow_null=True, write_only=True
+    )
+    proposed_time = serializers.DictField(
+        required=False, allow_null=True, write_only=True
+    )
 
     class Meta:
         model = PropertyVisit
@@ -78,6 +85,8 @@ class PropertyVisitCreateSerializer(serializers.ModelSerializer):
             "note",
             "offer_id",
             "expected_offer_revision",
+            "availability_slot_id",
+            "proposed_time",
             "viewing_context",
             "stay_preferences",
             "offer_snapshot",

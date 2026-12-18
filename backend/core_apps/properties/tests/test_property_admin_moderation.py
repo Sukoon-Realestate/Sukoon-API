@@ -122,7 +122,8 @@ def test_property_request_edit_only_changes_status_and_verification(
     assert response.status_code == 302
     property_obj.refresh_from_db()
     image.refresh_from_db()
-    assert property_obj.status == Property.Status.VERIFIED
+    # Approved without viewing dates: unpublished until the owner adds them.
+    assert property_obj.status == Property.Status.AWAITING_AVAILABILITY
     assert property_obj.is_verified
     assert property_obj.title == "Original title"
     assert property_obj.price == 0
@@ -173,7 +174,7 @@ def test_property_requests_admin_reuses_property_permissions(client, user, setti
             "approve",
             Property.Status.UNDER_REVIEW,
             False,
-            Property.Status.VERIFIED,
+            Property.Status.AWAITING_AVAILABILITY,
             True,
             "property.moderation.approve",
             "",

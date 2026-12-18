@@ -159,6 +159,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "core_apps.properties.tasks.purge_saved_search_reads",
         "schedule": 86400.0,
     },
+    "notify-passed-viewing-windows": {
+        "task": "core_apps.properties.tasks.notify_passed_viewing_windows",
+        "schedule": 900.0,
+    },
     "deliver-security-notices": {
         "task": "core_apps.users.tasks.deliver_security_notices",
         "schedule": 60.0,

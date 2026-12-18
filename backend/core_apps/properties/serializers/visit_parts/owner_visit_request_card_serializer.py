@@ -57,6 +57,8 @@ class OwnerVisitRequestCardSerializer(
     subtitle = serializers.SerializerMethodField()
     status_label = serializers.SerializerMethodField()
     actions = serializers.SerializerMethodField()
+    schedule = serializers.SerializerMethodField()
+    include_viewing_dates = False
     is_verified_tenant = serializers.BooleanField(
         source="tenant.is_verified", read_only=True
     )
@@ -72,6 +74,7 @@ class OwnerVisitRequestCardSerializer(
             "status",
             "status_label",
             "actions",
+            "schedule",
             "is_verified_tenant",
             "verification_warning",
             "created_at",
@@ -122,13 +125,25 @@ class OwnerVisitRequestCardSerializer(
         return table.get(obj.status, obj.status)
 
     def get_actions(self, obj: PropertyVisit):
+        from ...services.viewing_dates import awaiting
+
         is_pending = obj.status == PropertyVisit.Status.PENDING
         is_confirmed = obj.status == PropertyVisit.Status.CONFIRMED
+        turn = awaiting(obj)
         return {
-            "can_accept": is_pending,
+            "can_accept": is_pending and turn != "tenant",
             "can_reject": is_pending,
+            "can_counter": turn == "owner",
+            "waiting_for_tenant": turn == "tenant",
             "can_chat": is_confirmed,
         }
+
+    def get_schedule(self, obj: PropertyVisit):
+        from .visit_schedule import schedule_projection
+
+        return schedule_projection(
+            obj, self._lang(), include_dates=self.include_viewing_dates
+        )
 
     def get_verification_warning(self, obj: PropertyVisit) -> str:
         if not obj.tenant.is_verified:

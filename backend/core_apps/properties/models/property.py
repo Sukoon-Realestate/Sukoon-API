@@ -58,6 +58,8 @@ class Property(NewAccountBusinessMixin, TimeStampedModel):
         UNDER_REVIEW = ("under_review", _("Under Review"))
         NEEDS_REVISION = ("needs_revision", _("Needs Revision"))
         HIDDEN = ("hidden", _("Hidden"))
+        # Approved by review, unpublished until the owner adds viewing dates.
+        AWAITING_AVAILABILITY = ("awaiting_dates", _("Awaiting Viewing Dates"))
 
     owner = models.ForeignKey(
         User,
@@ -170,6 +172,7 @@ class Property(NewAccountBusinessMixin, TimeStampedModel):
         _("Longitude"), max_digits=9, decimal_places=6, null=True, blank=True
     )
     availability_confirmed_at = models.DateTimeField(null=True, blank=True)
+    viewing_note = models.TextField(_("Viewing Note"), blank=True, default="", max_length=500)
     rental_inventory = models.JSONField(default=dict, blank=True)
     rental_scopes = models.CharField(max_length=100, blank=True, default="")
     rental_min_price = models.DecimalField(

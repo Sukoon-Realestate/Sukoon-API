@@ -4,6 +4,14 @@ from django.utils import timezone
 
 
 @shared_task
+def notify_passed_viewing_windows():
+    """Prompt owners to refresh viewing dates once each window finishes."""
+    from .services.viewing_dates import notify_passed_windows
+
+    return notify_passed_windows()
+
+
+@shared_task
 def purge_saved_search_reads():
     """Expire read receipts without deleting the successful-read watermark."""
     from django.db.models import Exists, OuterRef
