@@ -78,3 +78,34 @@ from .content_models import ReleaseNote  # noqa: E402,F401
 from .content_models import ContentEditAudit  # noqa: E402,F401
 from .paymob_models import PaymobCallbackEvent  # noqa: E402,F401
 from .runtime_models import RuntimeIncident  # noqa: E402,F401
+
+
+class AppVersionPolicy(TimeStampedModel):
+    """The oldest app build allowed to talk to the API, per store platform.
+
+    Edited in the admin. ``latest_version`` is informational: the app's store
+    prompt (not this table) announces a newer release.
+    """
+
+    class Platform(models.TextChoices):
+        ANDROID = "android", _("Android")
+        IOS = "ios", _("iOS")
+
+    platform = models.CharField(
+        _("Platform"), max_length=10, choices=Platform.choices, unique=True
+    )
+    min_version = models.CharField(
+        _("Minimum version"),
+        max_length=20,
+        blank=True,
+        help_text=_("Builds older than this must update. Blank allows every build."),
+    )
+    latest_version = models.CharField(_("Latest version"), max_length=20, blank=True)
+    store_url = models.URLField(_("Store URL"), blank=True)
+
+    class Meta:
+        verbose_name = _("App version policy")
+        verbose_name_plural = _("App version policies")
+
+    def __str__(self):
+        return f"{self.platform}: minimum {self.min_version or 'none'}"

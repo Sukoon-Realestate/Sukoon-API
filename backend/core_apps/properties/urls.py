@@ -27,6 +27,7 @@ from .views import (
     PropertyImageUploadAPIView,
     PropertyUnitVideoUploadAPIView,
     PropertyUnitVideoDetailAPIView,
+    PropertyVideoAPIView,
     PropertyListAPIView,
     PropertyNewListAPIView,
     PropertyTypeListAPIView,
@@ -233,6 +234,11 @@ urlpatterns = [
         "images/<uuid:id>/",
         PropertyImageDetailAPIView.as_view(),
         name="property-image-detail",
+    ),
+    path(
+        "<uuid:property_id>/video/",
+        PropertyVideoAPIView.as_view(),
+        name="property-video",
     ),
     path(
         "<uuid:property_id>/unit-videos/",

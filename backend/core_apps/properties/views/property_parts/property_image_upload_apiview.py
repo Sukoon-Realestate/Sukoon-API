@@ -20,6 +20,8 @@ from ...serializers import (
     PropertyVisibilitySerializer,
 )
 from ...services import PropertyService
+from ...listing_media import ListingVideoField
+from rest_framework import serializers as drf_serializers
 
 
 class PropertyImageUploadAPIView(generics.CreateAPIView):
@@ -254,4 +256,60 @@ class PropertyUnitVideoDetailAPIView(generics.GenericAPIView):
         from ...services.unit_videos import delete_unit_video
 
         delete_unit_video(request.user, self.kwargs["id"], auth=request.auth)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PropertyVideoUploadSerializer(drf_serializers.Serializer):
+    video = ListingVideoField(required=True)
+
+
+class PropertyVideoAPIView(generics.GenericAPIView):
+    """Upload (POST) or remove (DELETE) the listing's main video on its own.
+
+    Keeps the large file out of the listing save request.
+    """
+
+    serializer_class = PropertyVideoUploadSerializer
+    renderer_classes = [GenericJsonRenderer]
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["post", "delete", "options"]
+
+    def _property(self, request):
+        property_obj = get_object_or_404(
+            Property.objects.all(), id=self.kwargs["property_id"]
+        )
+        if property_obj.owner != request.user and (
+            not getattr(request.user, "is_staff", False)
+        ):
+            raise permissions.exceptions.PermissionDenied(
+                "You are not the owner of this property listing."
+            )
+        return property_obj
+
+    def post(self, request, *args, **kwargs):
+        property_obj = self._property(request)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        from ...services.property_video import upload
+        import uuid
+
+        (data, response_status, replayed) = upload(
+            user=request.user,
+            claims=request.auth,
+            property_obj=property_obj,
+            key=get_idempotency_key(request) or str(uuid.uuid4()),
+            data=serializer.validated_data,
+        )
+        return Response(
+            data, status=response_status, headers=response_headers(replayed)
+        )
+
+    def delete(self, request, *args, **kwargs):
+        from ...services.property_video import remove
+
+        remove(
+            user=request.user,
+            claims=request.auth,
+            property_obj=self._property(request),
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)

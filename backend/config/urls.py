@@ -11,6 +11,7 @@ from rest_framework import permissions
 from core_apps.properties.views import PropertyListAPIView
 from core_apps.common.runtime_views import HealthView
 from core_apps.common import paymob_views
+from core_apps.common.app_version import AppConfigAPIView
 from core_apps.common.paymob_checkout import TestCheckoutView
 from core_apps.virtual_tours.viewer_views import TourViewerView
 from core_apps.common.app_associations import (
@@ -88,6 +89,7 @@ urlpatterns = [
     path("api/v1/", include("core_apps.virtual_tours.urls")),
     path("api/v1/notifications/", include("core_apps.notifications.urls")),
     path("api/v1/chat/", include("core_apps.chat.urls")),
+    path("api/v1/app-config/", AppConfigAPIView.as_view(), name="app-config"),
     path("api/v1/pages/", include("core_apps.common.pages_urls")),
     path("api/v1/support/", include("core_apps.support.urls")),
     path("api/v1/features/v1/", include("core_apps.features.urls")),

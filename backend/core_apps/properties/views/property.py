@@ -86,6 +86,7 @@ from .property_parts.property_image_upload_apiview import (
     PropertyImageDetailAPIView,
     PropertyUnitVideoUploadAPIView,
     PropertyUnitVideoDetailAPIView,
+    PropertyVideoAPIView,
     PropertyStatisticsAPIView,
     PropertyToggleVisibilityAPIView,
 )
@@ -162,6 +163,7 @@ __all__ = [
     'PropertyImageUploadAPIView',
     'PropertyUnitVideoUploadAPIView',
     'PropertyUnitVideoDetailAPIView',
+    'PropertyVideoAPIView',
     'PropertyImageDetailAPIView',
     'PropertyStatisticsAPIView',
     'PropertyToggleVisibilityAPIView',
