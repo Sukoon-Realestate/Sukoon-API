@@ -4,6 +4,7 @@ from config.student_housing import enabled_from_env as student_services_from_env
 
 from dotenv import load_dotenv
 from datetime import timedelta
+import socket
 import ssl
 import json
 
@@ -146,6 +147,32 @@ if CELERY_BROKER_URL.startswith("rediss://"):
     CELERY_BROKER_USE_SSL = {"ssl_cert_reqs": ssl.CERT_REQUIRED}
 if CELERY_RESULT_BACKEND.startswith("rediss://"):
     CELERY_REDIS_BACKEND_USE_SSL = {"ssl_cert_reqs": ssl.CERT_REQUIRED}
+
+# Probe idle pooled sockets and bound Redis connection waits. A stale connection
+# is one possible cause of the observed chat handshake timeouts; production
+# monitoring is still needed to distinguish network and Redis server failures.
+REDIS_KEEPALIVE_OPTIONS = {
+    getattr(socket, name): value
+    for name, value in (("TCP_KEEPIDLE", 60), ("TCP_KEEPINTVL", 10), ("TCP_KEEPCNT", 3))
+    if hasattr(socket, name)
+}
+REDIS_HEALTH_CHECK_SECONDS = 30
+REDIS_CLIENT_OPTIONS = {
+    "socket_keepalive": True,
+    "socket_keepalive_options": REDIS_KEEPALIVE_OPTIONS,
+    "health_check_interval": REDIS_HEALTH_CHECK_SECONDS,
+    "socket_connect_timeout": 5,
+    # Above channels_redis' 5s BZPOPMIN so a blocking receive never times out.
+    "socket_timeout": 15,
+    "retry_on_timeout": True,
+}
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+    "socket_keepalive": True,
+    "socket_keepalive_options": REDIS_KEEPALIVE_OPTIONS,
+    "health_check_interval": REDIS_HEALTH_CHECK_SECONDS,
+}
+CELERY_REDIS_SOCKET_KEEPALIVE = True
+CELERY_REDIS_BACKEND_HEALTH_CHECK_INTERVAL = REDIS_HEALTH_CHECK_SECONDS
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_TASK_TRACK_STARTED = True
@@ -364,7 +391,7 @@ else:
     CHANNEL_LAYERS = {
         "default": {
             "BACKEND": "channels_redis.core.RedisChannelLayer",
-            "CONFIG": {"hosts": [REDIS_URL]},
+            "CONFIG": {"hosts": [{"address": REDIS_URL, **REDIS_CLIENT_OPTIONS}]},
         }
     }
 

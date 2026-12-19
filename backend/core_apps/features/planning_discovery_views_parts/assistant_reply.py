@@ -1,9 +1,35 @@
 """Reviewed assistant reply."""
 
 from ..services.planning import money, offer_money
+from .assistant_grounding import has_criteria
 
 
-def assistant_reply(matches, context, filters, unresolved, extracted, language):
+def _summary(arabic, understood, filters, previous):
+    if understood:
+        return "طبقت طلبك على البحث." if arabic else "I applied your request to the search."
+    if previous:
+        return (
+            "ما لقيتش في رسالتك حاجة أغير بيها البحث."
+            if arabic
+            else "I couldn't find anything in that message to change the search."
+        )
+    return (
+        "ما قدرتش أفهم المكان أو نوع السكن. اكتب المنطقة ونوع السكن، مثلًا: شقة في ستانلي."
+        if arabic
+        else "I couldn't tell the area or kind of place. Try naming both, for example: an apartment in Smouha."
+    )
+
+
+def assistant_reply(
+    matches,
+    context,
+    filters,
+    unresolved,
+    extracted,
+    language,
+    understood=(),
+    not_understood=(),
+):
     ids = [str(prop.id) for prop, _ in matches]
     arabic = language == "ar"
     actions = [
@@ -73,20 +99,13 @@ def assistant_reply(matches, context, filters, unresolved, extracted, language):
             },
         ]
     reply = {
-        "text": (
-            "اقتراحات من بيانات العقارات المتاحة. راجع الفلاتر والشروط قبل المتابعة."
-            if arabic
-            else "Suggestions from available property records. Review filters and terms before continuing."
+        "text": _summary(
+            arabic, understood, filters, has_criteria(context.get("filters", {}))
         ),
         "filters": filters,
-        "unresolved_requirements": unresolved
-        + [
-            (
-                "المتطلبات غير الظاهرة في الفلاتر لم يتم التحقق منها."
-                if arabic
-                else "Requirements not represented in the filters have not been verified."
-            )
-        ],
+        "understood": list(understood),
+        "not_understood": list(not_understood),
+        "unresolved_requirements": list(unresolved),
         "grounded_property_ids": ids,
         "actions": actions,
         "costs": costs,

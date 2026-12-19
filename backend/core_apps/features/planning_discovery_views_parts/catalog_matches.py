@@ -1,5 +1,6 @@
 """Planning discovery views: catalog matches."""
 
+import uuid
 from decimal import Decimal, InvalidOperation
 from rest_framework.exceptions import ValidationError
 from ..services.planning import offer_money, public_properties
@@ -39,6 +40,8 @@ def catalog_matches(filters):
         - {
             "page",
             "page_size",
+            "city_name",
+            "district_ids",
             "amenities",
             "is_furnished",
             "is_verified",
@@ -54,6 +57,15 @@ def catalog_matches(filters):
     for field in ("city", "governorate"):
         if filters.get(field):
             properties = properties.filter(**{f"{field}__id": filters[field]})
+    district_ids = filters.get("district_ids") or []
+    if not isinstance(district_ids, list) or len(district_ids) > 50:
+        raise ValidationError({"district_ids": "Supply a list of district identifiers."})
+    try:
+        district_ids = [str(uuid.UUID(str(x))) for x in district_ids]
+    except ValueError:
+        raise ValidationError({"district_ids": "Supply a list of district identifiers."})
+    if district_ids:
+        properties = properties.filter(district_catalog__id__in=district_ids)
     for field in ("property_type", "district", "suitable_for"):
         if filters.get(field):
             properties = properties.filter(

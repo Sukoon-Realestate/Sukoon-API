@@ -128,12 +128,21 @@ class TenantAssistantTurnsView(FeatureAPIView):
                     session_id=session_id,
                     expires_at__gt=timezone.now(),
                 )
-            filters, unresolved = assistant_filters(text, language, context, extracted)
+            filters, unresolved, understood, leftover = assistant_filters(
+                text, language, context, extracted
+            )
             matches = assistant_matches(
                 filters, selected_properties, context, comparison_ids
             )
             reply = assistant_reply(
-                matches, context, filters, unresolved, extracted, language
+                matches,
+                context,
+                filters,
+                unresolved,
+                extracted,
+                language,
+                understood=understood,
+                not_understood=leftover,
             )
             # Keep no raw prompt; a short-lived reply supports same-key recovery.
             return TenantAssistantTurn.objects.create(

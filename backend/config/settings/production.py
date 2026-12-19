@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 
 from .base import *  # noqa
 
-from .base import BASE_DIR, REDIS_URL
+from .base import BASE_DIR, REDIS_CLIENT_OPTIONS, REDIS_URL
 
 local_env_file = path.join(BASE_DIR, ".envs", ".env.local")
 
@@ -23,7 +23,11 @@ CACHES = {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
         "LOCATION": getenv("CACHE_URL", REDIS_URL),
         "KEY_PREFIX": "sukoon-cache",
-        "OPTIONS": {"socket_connect_timeout": 3, "socket_timeout": 3},
+        "OPTIONS": {
+            **REDIS_CLIENT_OPTIONS,
+            "socket_connect_timeout": 3,
+            "socket_timeout": 3,
+        },
     }
 }
 

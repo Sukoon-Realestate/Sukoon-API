@@ -69,9 +69,16 @@ def reconcile_reviews():
 
 @shared_task
 def reconcile_hosted_checkout():
+    import io
+    import logging
+
     from django.core.management import call_command
+
     # The general worker also serves notifications; keep provider IO bounded.
-    call_command("reconcile_paymob_payments", limit=1)
+    # Celery logs a task's stdout as WARNING; this routine minute summary is INFO.
+    out = io.StringIO()
+    call_command("reconcile_paymob_payments", limit=1, stdout=out)
+    logging.getLogger(__name__).info(out.getvalue().strip())
 
 
 @shared_task(acks_late=True)

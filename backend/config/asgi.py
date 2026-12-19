@@ -17,6 +17,11 @@ django_asgi_app = get_asgi_application()
 
 from django.conf import settings  # noqa: E402
 
+from core_apps.common import log_redaction  # noqa: E402
+
+# The chat socket carries its JWT in ?token=; keep it out of uvicorn's logs.
+log_redaction.install()
+
 from channels.routing import ProtocolTypeRouter, URLRouter  # noqa: E402
 from channels.security.websocket import AllowedHostsOriginValidator  # noqa: E402
 

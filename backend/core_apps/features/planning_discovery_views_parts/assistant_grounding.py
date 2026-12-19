@@ -1,79 +1,56 @@
 """Reviewed assistant grounding."""
 
-import re
 from itertools import islice
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
-from core_apps.properties.models import City
 from ..services.planning import public_properties
 from ..services.rental_phase2 import RentalConflict
 from ..services.tenancy_invitations import resolve_offer_snapshot
 from .catalog_matches import catalog_matches
+from .assistant_understanding import understand
+
+
+LOCATION_KEYS = ("city", "city_name", "district_ids", "district", "governorate")
 
 
 def assistant_filters(text, language, context, extracted):
-    filters = dict(context.get("filters", {}))
-    city = next(
-        (
-            x
-            for x in City.objects.filter(
-                is_active=True, governorate__is_active=True
-            ).order_by("pkid")
-            if x.name.casefold() in text.casefold()
-        ),
-        None,
-    )
-    if city:
-        filters["city"] = str(city.id)
-    for token, scope in (
-        ("bed", "bed"),
-        ("سرير", "bed"),
-        ("room", "room"),
-        ("غرفة", "room"),
-    ):
-        if token in text.casefold():
-            filters["rental_scope"] = scope
-            break
-    budget = re.search(
-        r"(?:under|maximum|budget|أقل من|بحد أقصى|ميزانية)\s*(\d+(?:\.\d{1,2})?)",
-        text,
-        re.I,
-    )
-    unresolved = []
-    period_words = {
-        "daily": ("daily", "per day", "يومي", "يومياً"),
-        "weekly": ("weekly", "per week", "أسبوعي"),
-        "monthly": ("monthly", "per month", "شهري", "شهرياً"),
-        "yearly": ("yearly", "annually", "سنوي"),
-    }
-    period = next(
-        (
-            key
-            for key, words in period_words.items()
-            if any(word in text.casefold() for word in words)
-        ),
-        None,
-    )
-    if period:
-        filters["price_period"] = period
-    if budget and period:
-        filters["price_max"] = budget.group(1)
-    elif budget:
-        unresolved.append(
-            "حدد فترة السعر لتطبيق الميزانية."
-            if language == "ar"
-            else "Specify the price period before applying this budget."
-        )
+    """Patch the reviewed search with what this message asks for.
+
+    Returns (filters, unresolved, understood chips, words not understood).
+    """
+    base = dict(context.get("filters", {}))
+    patch, chips, leftover, unresolved = understand(text, language)
     if extracted is not None:
-        # A model response is a draft patch. Omitted reviewed criteria survive;
-        # supported explicit empty values can still clear their own field.
-        filters = {**context.get("filters", {}), **extracted["filters"]}
-        unresolved = extracted["unresolved_requirements"]
-    return filters, unresolved
+        # A model response may add criteria the rules did not catch; it never
+        # removes what the tenant's own words clearly said.
+        patch = {
+            **{k: v for k, v in extracted["filters"].items() if v not in ("", None, [])},
+            **patch,
+        }
+        unresolved = unresolved + extracted["unresolved_requirements"]
+        leftover = []
+    if any(key in patch for key in LOCATION_KEYS):
+        for key in LOCATION_KEYS:
+            base.pop(key, None)
+    if patch.get("price_max") and not patch.get("price_min"):
+        base.pop("price_min", None)
+    return {**base, **patch}, unresolved, chips, leftover
+
+
+SEARCH_KEYS = {"ordering", "page", "page_size"}
+
+
+def has_criteria(filters):
+    return any(
+        value not in ("", None, [], {}) for key, value in filters.items()
+        if key not in SEARCH_KEYS
+    )
 
 
 def assistant_matches(filters, selected_properties, context, comparison_ids):
-    matches = list(islice(catalog_matches(filters), 3))
+    matches = (
+        list(islice(catalog_matches(filters), 3)) if has_criteria(filters) else []
+    )
     if selected_properties:
         selected_matches = []
         for selected_prop in selected_properties:

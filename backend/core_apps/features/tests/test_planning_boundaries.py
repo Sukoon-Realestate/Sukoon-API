@@ -531,15 +531,23 @@ def test_assistant_grounded_catalog_actions_no_raw_prompt_and_account_scoped_his
         session_id="private-test",
         previous_turn_id="",
         language="en",
-        text=f"An apartment in {prop.city.name} under 15000 near my workplace",
+        text=f"A place in {prop.city.name} under 15000 near my workplace",
         retain_history=False,
     )
     created = post(tenant, "tenant-assistant/turns/", body, 201)
     reply = created.data["resource"]
     assert reply["grounded_property_ids"] == [str(prop.id)]
-    assert reply["provider"] == "catalog_rules" and reply["unresolved_requirements"]
-    assert "price_max" not in reply["filters"]
-    assert any("price period" in reason for reason in reply["unresolved_requirements"])
+    assert reply["provider"] == "catalog_rules"
+    # Egyptian rents are quoted monthly: the assumed period is a visible chip.
+    assert reply["filters"]["city"] == str(prop.city.id)
+    assert reply["filters"]["price_max"] == "15000"
+    assert reply["filters"]["price_period"] == "monthly"
+    assert {c["id"] for c in reply["understood"]} == {
+        "city",
+        "price_max",
+        "price_period",
+    }
+    assert reply["not_understood"] == ["near my workplace"]
     assert all(
         x["kind"] in {"search", "property", "compare"} and "endpoint" not in x
         for x in reply["actions"]
