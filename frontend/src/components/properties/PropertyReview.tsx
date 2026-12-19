@@ -86,6 +86,26 @@ const snapshotValue = (value: unknown): string => {
   return values[String(value)] || statusLabel(period(String(value)));
 };
 
+function InheritanceDetails({ value }: { value: unknown }) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return <span>{snapshotValue(value)}</span>;
+  const entries = Object.entries(value);
+  if (!entries.length) return <span>لا توجد إعدادات وراثة.</span>;
+  return <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{entries.map(([key, raw]) => {
+    const metadata = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : null;
+    const mode = metadata?.mode;
+    const modeLabel = mode === 'override' ? 'قيمة خاصة بالعقار' : mode === 'inherited' ? 'موروثة' : snapshotValue(mode);
+    return <div key={key} className="rounded-lg border border-[var(--card-border)] bg-[var(--background)] p-3">
+      <dt className="font-semibold text-[var(--text)]">{snapshotLabels[key] || key.replaceAll('_', ' ')}</dt>
+      <dd className="mt-1 space-y-1 leading-5"><p>{metadata ? modeLabel : snapshotValue(raw)}</p>
+        {metadata && 'value' in metadata && <p>القيمة: {snapshotValue(metadata.value)}</p>}
+        {metadata?.source_name != null && <p>المصدر: {snapshotValue(metadata.source_name)}</p>}
+        {metadata?.source_id != null && <p>معرّف المصدر: <bdi>{snapshotValue(metadata.source_id)}</bdi></p>}
+        {metadata?.source_revision != null && <p>نسخة المصدر: {snapshotValue(metadata.source_revision)}</p>}
+      </dd>
+    </div>;
+  })}</dl>;
+}
+
 function ReviewStatus({ status, blocked = false }: { status: string; blocked?: boolean }) {
   const tone = blocked || ['blocked', 'rejected', 'مرفوض', 'محظور'].includes(status) ? 'is-error' : ['verified', 'approved', 'مقبول', 'معتمد'].includes(status) ? 'is-success' : 'is-warning';
   return <span className={`ui-badge is-dot ${tone}`}>{blocked ? 'محظور' : statusLabel(status)}</span>;
@@ -280,7 +300,7 @@ export function ReviewDetail({ id, onChanged }: { id: string; onChanged: () => v
           <section className="space-y-3"><h3 className="font-bold">وصف العقار</h3><p className="whitespace-pre-wrap text-sm leading-8 text-[var(--text-muted)]">{detail.description || 'لم يُضف المالك وصفًا للعقار.'}</p></section>
           <section className="border-t border-[var(--divider)] pt-5"><h3 className="mb-4 flex items-center gap-2 font-bold"><UserRound aria-hidden size={18} />بيانات المالك</h3><dl className="grid gap-4 text-sm sm:grid-cols-2"><div><dt className="mb-1 text-xs text-[var(--text-subtle)]">الاسم</dt><dd className="font-semibold">{detail.owner}</dd></div><div><dt className="mb-1 text-xs text-[var(--text-subtle)]">رقم الهاتف</dt><dd>{detail.owner_phone ? <bdi dir="ltr">{detail.owner_phone}</bdi> : 'غير مضاف'}</dd></div><div className="sm:col-span-2"><dt className="mb-1 text-xs text-[var(--text-subtle)]">البريد الإلكتروني</dt><dd className="[overflow-wrap:anywhere]">{detail.owner_email ? <bdi dir="ltr">{detail.owner_email}</bdi> : 'غير مضاف'}</dd></div></dl></section>
           {detail.moderation_reason && <div className="rounded-xl bg-[var(--warning-bg)] p-4"><h3 className="mb-1 text-sm font-bold">سبب آخر قرار</h3><p className="whitespace-pre-wrap text-sm leading-7 text-[var(--text-muted)]">{detail.moderation_reason}</p></div>}
-          <details className="rounded-xl border border-[var(--card-border)]"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold">بيانات الطلب والأدلة كاملة</summary><div className="space-y-4 border-t border-[var(--divider)] p-4"><p className="text-xs leading-6 text-[var(--text-muted)]">تضم النسخة الكاملة جميع البيانات والأدلة المقدمة للمراجعة.</p><dl className="space-y-3 text-xs">{Object.entries(detail.review_snapshot).map(([key, value]) => <div key={key} className="grid gap-1 border-b border-[var(--divider)] pb-3 last:border-0"><dt dir="auto" className="font-semibold">{snapshotLabels[key] || key}</dt><dd dir="auto" className="whitespace-pre-wrap text-[var(--text-muted)]">{snapshotValue(value)}</dd></div>)}</dl><button className={control} onClick={() => void exportProperty(id).catch(e => setError(e.message))}><ArrowDownToLine aria-hidden size={16} />تنزيل بيانات العقار</button></div></details>
+          <details className="rounded-xl border border-[var(--card-border)]"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold">بيانات الطلب والأدلة كاملة</summary><div className="space-y-4 border-t border-[var(--divider)] p-4"><p className="text-xs leading-6 text-[var(--text-muted)]">تضم النسخة الكاملة جميع البيانات والأدلة المقدمة للمراجعة.</p><dl className="space-y-3 text-xs">{Object.entries(detail.review_snapshot).map(([key, value]) => <div key={key} className="grid gap-1 border-b border-[var(--divider)] pb-3 last:border-0"><dt dir="auto" className="font-semibold">{snapshotLabels[key] || key}</dt><dd dir={key === 'portfolio_inheritance' ? 'rtl' : 'auto'} className="whitespace-pre-wrap text-[var(--text-muted)]">{key === 'portfolio_inheritance' ? <InheritanceDetails value={value} /> : snapshotValue(value)}</dd></div>)}</dl><button className={control} onClick={() => void exportProperty(id).catch(e => setError(e.message))}><ArrowDownToLine aria-hidden size={16} />تنزيل بيانات العقار</button></div></details>
         </div>
       </article>
       {detail.district_review?.status === 'pending' && <DistrictReviewPanel key={detail.review_version} id={id} detail={detail} disabled={busy || !ready || !!pending} onResolved={async message => { onChanged(); setNotice(message); await load().catch(e => { if (active.current) setError(e instanceof Error ? e.message : 'تعذّر تحديث بيانات العقار.'); }); }} />}
