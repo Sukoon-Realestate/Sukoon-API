@@ -1,4 +1,5 @@
 from django.db import transaction
+from core_apps.admin_api.property_pricing import rental_offer_prices
 
 """Property service: get admin property detail."""
 
@@ -77,6 +78,8 @@ def get_admin_property_detail(property_id, *, reviewer=None):
         "description": prop.description,
         "price": f"{int(prop.price):,} ج.م" if prop.price else "0 ج.م",
         "price_raw": float(prop.price),
+        "rental_offer_prices": rental_offer_prices(prop),
+        "has_rental_inventory": bool(prop.rental_inventory),
         "price_period": (
             "شهرياً" if prop.price_period == "monthly" else prop.price_period
         ),

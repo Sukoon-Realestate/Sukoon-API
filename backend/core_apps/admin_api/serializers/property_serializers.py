@@ -1,3 +1,4 @@
+from core_apps.admin_api.property_pricing import admin_list_price
 from rest_framework import serializers
 from django.utils import timezone
 from core_apps.properties.models import Property
@@ -70,7 +71,7 @@ class AdminPropertyItemSerializer(serializers.ModelSerializer):
         )
 
     def get_price(self, obj):
-        return f"{int(obj.price):,} ج.م" if obj.price else "0 ج.م"
+        return admin_list_price(obj)
 
     def get_views(self, obj):
         if hasattr(obj, "views_count"):

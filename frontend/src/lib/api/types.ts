@@ -255,6 +255,8 @@ export interface PropertyDetail {
   description: string;
   price: string;
   price_raw: number;
+  rental_offer_prices?: {name: string; price: string; price_period: string}[];
+  has_rental_inventory?: boolean;
   price_period: string;
   type: string;
   property_type_slug: string;
