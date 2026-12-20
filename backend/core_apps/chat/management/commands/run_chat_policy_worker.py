@@ -108,6 +108,13 @@ class Command(BaseCommand):
                     minutes=10
                 ):
                     purge()
+                    # Privacy processing is isolated from financial/business tasks
+                    # and only enrolls requests carrying the new policy due date.
+                    from core_apps.users.tasks import process_account_retention
+                    try:
+                        process_account_retention()
+                    except Exception:
+                        logger.exception("Account retention cycle failed; work remains pending.")
                     last_purge = timezone.now()
                 from core_apps.chat.moderation.policy import mode
 

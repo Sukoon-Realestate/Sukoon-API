@@ -21,6 +21,7 @@ def test_bounded_profile_only_consumes_explicit_schedules(settings, monkeypatch)
     configure(scope)
     assert set(scope["CELERY_BEAT_SCHEDULE"]) == {
         "background-probe",
+        "process-account-retention",
         "generate-requested-rental-statements",
         "maintain-chat",
         "purge-chat-policy",

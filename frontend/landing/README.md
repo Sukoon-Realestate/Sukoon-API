@@ -66,7 +66,7 @@ src/
 
 - `components/ui/Logo.tsx` is a text placeholder. Replace it with the official SVG wordmark.
 - The store buttons are non-interactive ("coming soon"). Turn them into links once the store listings are live.
-- Complete the marked retention/deletion placeholders before submitting the page URLs to the stores.
+- Privacy/deletion copy is generated from `backend/core_apps/users/privacy_policy.json` by `scripts/sync-privacy-policy.mjs`. Deploy the matching backend first; verify workers and hosting backup retention before submitting the policy URLs to stores. See `docs/releases/account-retention-2026-12-20/README.md` at the repository root.
 - `lib/site.ts`: `SOCIAL_LINKS` supplies the footer's Instagram and TikTok links and the Organization schema's `sameAs` profiles. The `BUSINESS` details remain empty `TODO`s; the LocalBusiness schema switches on by itself once name, phone, street and city are filled in.
 
 Run `rg -n "TODO" src` to list them all.

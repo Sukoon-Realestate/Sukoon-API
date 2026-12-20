@@ -5,7 +5,7 @@ import { hasLocale, locales, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { Logo } from "@/components/ui/Logo";
-import { AccountDeletionContent, PolicyDetails, SupportContent } from "@/components/public-pages/HelpContent";
+import { AccountDeletionContent, SupportContent } from "@/components/public-pages/HelpContent";
 import { publicHelp } from "@/i18n/public-help";
 import { publicPageKeys, publicPages, type PublicPage } from "@/lib/public-pages";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
@@ -89,7 +89,6 @@ export default async function LegalPage({ params }: Props) {
           </section>;
         })}
       </article>
-      {legal === "privacy" && <div className="mt-9"><PolicyDetails lang={lang} /></div>}
       </>}
       {legal === "delete-account" && <AccountDeletionContent lang={lang} />}
       {legal === "support" && <SupportContent lang={lang} />}

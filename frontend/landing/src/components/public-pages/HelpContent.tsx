@@ -12,10 +12,10 @@ export function PolicyDetails({ lang }: { lang: Locale }) {
   const text = publicHelp[lang].policyDetails;
   return <section id="policy-details" className="space-y-4 rounded-2xl border border-line bg-paper p-5 text-fg sm:p-6" aria-labelledby="policy-details-title">
     <h2 id="policy-details-title" className={headingClass}>{text.title}</h2>
-    <p className="text-sm leading-6 text-muted">{text.draft}</p>
+    <p className="text-sm leading-6 text-muted">{text.summary}</p>
     <dl className="space-y-4 text-base leading-7">
-      <div><dt className="font-semibold">{text.timingLabel}</dt><dd data-policy-placeholder="deletion-timing" className="mt-1 wrap-break-word text-muted">{text.timingPlaceholder}</dd></div>
-      <div><dt className="font-semibold">{text.retentionLabel}</dt><dd data-policy-placeholder="data-retention" className="mt-1 wrap-break-word text-muted">{text.retentionPlaceholder}</dd></div>
+      <div><dt className="font-semibold">{text.timingLabel}</dt><dd data-policy-detail="deletion-timing" className="mt-1 wrap-break-word text-muted">{text.timing}</dd></div>
+      <div><dt className="font-semibold">{text.retentionLabel}</dt><dd data-policy-detail="data-retention" className="mt-1 wrap-break-word text-muted">{text.retention}</dd></div>
     </dl>
   </section>;
 }

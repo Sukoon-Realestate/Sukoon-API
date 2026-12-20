@@ -51,6 +51,7 @@ def configure(scope):
     # These replace the existing policy-maintenance process in the combined
     # worker. They retain its mode/privacy gates and do not enable new business.
     maintenance = {
+        "process-account-retention": {"task": "core_apps.users.tasks.process_account_retention", "schedule": 3600.0},
         # Only new, explicitly marked statement requests; never old private docs
         # or the financial/closure worker. The DB row survives broker outages.
         "generate-requested-rental-statements": {

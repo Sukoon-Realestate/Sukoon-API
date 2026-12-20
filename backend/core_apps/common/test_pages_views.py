@@ -45,3 +45,21 @@ class TestStaticPagesAPI:
         url = reverse("page-dynamic", kwargs={"slug": "nonexistent-page"})
         res = api_client.get(url)
         assert res.status_code == status.HTTP_404_NOT_FOUND
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures('public_content_pages')
+@pytest.mark.parametrize('language', ['ar', 'en'])
+def test_privacy_retention_policy_is_shared_with_mobile_and_website(api_client, language):
+    import json
+    from pathlib import Path
+    from django.conf import settings
+    source = Path(settings.BASE_DIR) / 'core_apps/users/privacy_policy.json'
+    policy = json.loads(source.read_text())[language]
+    response = api_client.get(reverse('page-privacy-policy'), HTTP_ACCEPT_LANGUAGE=language)
+    assert response.status_code == 200
+    data = response.json()['data']
+    assert policy['timing'] in data['content']
+    assert policy['retention'] in data['content']
+    website = Path(settings.BASE_DIR).parent / 'frontend/landing/src/i18n/account-retention-policy.json'
+    assert json.loads(website.read_text())[language] == policy

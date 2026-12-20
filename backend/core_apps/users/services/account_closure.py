@@ -1,5 +1,7 @@
 """One account-wide review; erasure never cancels an obligation or a payment."""
 
+from datetime import timedelta
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -36,6 +38,16 @@ def projection(item, *, review=False):
         "reason": item.reason,
         "decision_reason": item.decision_reason,
         "created_at": item.created_at.isoformat(),
+        "privacy_due_at": item.privacy_due_at.isoformat() if item.privacy_due_at else None,
+        "privacy_overdue": bool(item.active and item.privacy_due_at and item.privacy_due_at <= timezone.now()),
+        "identity_erased_at": item.identity_erased_at.isoformat() if item.identity_erased_at else None,
+        "file_erasure_exceptions": (item.prepared_file_holds if hasattr(item, "prepared_file_holds") else
+            list(item.accountprofileerasurefile_set.filter(deleted_at__isnull=True).exclude(held_reason="").values_list("held_reason", flat=True).distinct())),
+        "retention_exceptions": [
+            {"category": h.category, "reason": h.user_explanation,
+             "review_due_at": h.review_due_at.isoformat()}
+            for h in (item.prepared_retention_holds if hasattr(item, "prepared_retention_holds") else item.retention_holds.filter(released_at__isnull=True))
+        ],
         "completed_at": item.completed_at.isoformat() if item.completed_at else None,
         "erasure_pending": (item.prepared_erasure if hasattr(item, "prepared_erasure") else
                             item.accountprofileerasurefile_set.filter(deleted_at__isnull=True).exists()),
@@ -167,6 +179,7 @@ def submit(request, data):
         item = AccountClosureRequest.objects.create(
             user=user,
             reason=data.get("reason", ""),
+            privacy_due_at=timezone.now() + timedelta(days=settings.ACCOUNT_DELETION_TARGET_DAYS),
             revision=(item.revision + 1) if item else 1,
         )
         _event(item, user, "requested", item.reason, blockers(user))
@@ -204,6 +217,20 @@ def require_reviewer(request, *, lock=False):
     return require_staff_actor(request.user, REVIEW_ROLES, lock=lock)
 
 
+def erase_private_preferences(user):
+    """Verified erasure intent can clear preferences while obligations remain."""
+    from core_apps.properties.models import PropertyFavorite, SavedProperty
+    from core_apps.features.decision_models import DecisionNotebook
+    from core_apps.features.models import SearchAlert
+
+    PropertyFavorite.objects.filter(user=user).delete()
+    SavedProperty.objects.filter(user=user).delete()
+    DecisionNotebook.objects.filter(user=user).delete()
+    SearchAlert.objects.filter(user=user).update(
+        enabled=False, deleted_at=timezone.now(), name="", filters={}
+    )
+
+
 def _erase_profile(user, actor, item):
     from core_apps.profiles.models import Profile, UserSettings
     from ..models import (
@@ -211,7 +238,6 @@ def _erase_profile(user, actor, item):
         SensitiveAuthorization,
         AccountProfileErasureFile,
     )
-    from core_apps.features.models import SearchAlert
     from core_apps.features.company_models import CompanyMembership
 
     # Versioned KYC and signed/audit evidence keep their protected access.
@@ -277,11 +303,14 @@ def _erase_profile(user, actor, item):
         show_profile_in_search=False, share_location_for_search=False
     )
     SocialAccount.objects.filter(user=user).delete()
-    from core_apps.features.decision_models import DecisionNotebook
+    from core_apps.notifications.models import Notification, DeviceToken
 
-    # Notes and their conflict copies are private profile data, not evidence
-    # required by a rental, payment, company or support obligation.
-    DecisionNotebook.objects.filter(user=user).delete()
+    erase_private_preferences(user)
+    DeviceToken.objects.filter(user=user).delete()
+    from ..models import SecurityNotice, EmailChange
+    protected_notices = SecurityNotice.objects.filter(notification__isnull=False).values('notification_id')
+    Notification.objects.filter(user=user).exclude(pk__in=protected_notices).delete()
+    EmailChange.objects.filter(user=user).delete()
     from core_apps.features.models import OwnerBeneficiarySubmission
 
     # Unverified receiving details never became a financial record. Keep only
@@ -290,9 +319,6 @@ def _erase_profile(user, actor, item):
         status="confirmed"
     ).update(
         recipient_ciphertext="", beneficiary_name="", bank_name="", account_last4=""
-    )
-    SearchAlert.objects.filter(user=user).update(
-        enabled=False, deleted_at=timezone.now()
     )
     CompanyMembership.objects.filter(user=user).update(is_active=False)
     SensitiveAuthorization.objects.filter(user=user, consumed_at__isnull=True).update(

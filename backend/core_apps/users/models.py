@@ -170,5 +170,5 @@ from .totp_models import (  # noqa: E402,F401
 )
 
 from .closure_models import (  # noqa: E402,F401
-    AccountClosureRequest, AccountClosureDecision, AccountClosureNotice, AccountProfileErasureFile,
+    AccountClosureRequest, AccountClosureDecision, AccountClosureNotice, AccountProfileErasureFile, AccountRetentionHold,
 )

@@ -22,6 +22,11 @@ class AccountClosureRequest(TimeStampedModel):
     reason = models.CharField(max_length=1000, blank=True)
     decision_reason = models.CharField(max_length=2000, blank=True)
     completed_at = models.DateTimeField(null=True)
+    # Nullable for legacy requests: backfill requires an explicit operator review.
+    privacy_due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    identity_erased_at = models.DateTimeField(null=True, blank=True)
+    security_minimized_at = models.DateTimeField(null=True, blank=True)
+    overdue_notified_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -66,3 +71,19 @@ class AccountProfileErasureFile(TimeStampedModel):
     # A1-01: non-empty when provider deletion is withheld (e.g. no upload receipt
     # proves this account owns the asset). Held items are never sent to the provider.
     held_reason = models.CharField(max_length=40, blank=True, default="")
+
+
+class AccountRetentionHold(TimeStampedModel):
+    """Scoped legal exception; review_due_at is not automatic permission to erase."""
+
+    request = models.ForeignKey(AccountClosureRequest, on_delete=models.PROTECT, related_name="retention_holds")
+    category = models.CharField(max_length=32, choices=[("identity", "Identity evidence"), ("contract_finance", "Contract or financial records"), ("dispute", "Dispute evidence"), ("security", "Security evidence")])
+    reason = models.CharField(max_length=1000)
+    user_explanation = models.CharField(max_length=1000)
+    review_due_at = models.DateTimeField(db_index=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    released_at = models.DateTimeField(null=True, blank=True)
+    released_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="released_retention_holds")
+
+    class Meta:
+        indexes = [models.Index(fields=["request", "category", "released_at"], name="closure_retention_hold_idx")]

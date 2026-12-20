@@ -831,4 +831,13 @@ CELERY_BEAT_SCHEDULE["record-identity-expiry-reminders"] = {
 }
 from config.background import configure as configure_background
 
+# Privacy targets are operational commitments, not statutory financial periods.
+ACCOUNT_DELETION_TARGET_DAYS = int(getenv("ACCOUNT_DELETION_TARGET_DAYS", "30"))
+ACCOUNT_CLOSURE_CONTACT_RETENTION_DAYS = int(getenv("ACCOUNT_CLOSURE_CONTACT_RETENTION_DAYS", "30"))
+CELERY_BEAT_SCHEDULE["process-account-retention"] = {
+    "task": "core_apps.users.tasks.process_account_retention", "schedule": 3600.0,
+}
+
+ACCOUNT_SECURITY_DETAIL_RETENTION_DAYS = int(getenv("ACCOUNT_SECURITY_DETAIL_RETENTION_DAYS", "90"))
+
 configure_background(globals())

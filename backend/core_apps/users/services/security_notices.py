@@ -9,7 +9,7 @@ from ..models import SecurityNotice
 
 def deliver(limit=100):
     ids = (
-        SecurityNotice.objects.filter(email_sent_at__isnull=True, attempts__lt=5)
+        SecurityNotice.objects.filter(email_sent_at__isnull=True, attempts__lt=5).exclude(email_to="")
         .order_by("created_at")
         .values_list("pk", flat=True)[:limit]
     )

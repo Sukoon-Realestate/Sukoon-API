@@ -7,10 +7,13 @@ from django.utils import timezone
 from ..models import AccountClosureNotice, AccountProfileErasureFile
 
 
-def deliver(limit=100):
+def deliver(limit=100, *, scheduled_only=False):
     count = 0
+    notices = AccountClosureNotice.objects.all()
+    if scheduled_only:
+        notices = notices.filter(decision__request__privacy_due_at__isnull=False)
     for identity in list(
-        AccountClosureNotice.objects.filter(email_sent_at__isnull=True, attempts__lt=5)
+        notices.filter(email_sent_at__isnull=True, attempts__lt=5).exclude(email_to="")
         .order_by("created_at")
         .values_list("pk", flat=True)[:limit]
     ):
@@ -51,17 +54,21 @@ def deliver(limit=100):
                 accepted = 0
             if accepted == 1:
                 item.email_sent_at = timezone.now()
+                item.email_to = ""
                 count += 1
             item.save()
     return count
 
 
-def erase_files(limit=100):
+def erase_files(limit=100, *, scheduled_only=False):
     import cloudinary.uploader
 
     count = 0
+    files = AccountProfileErasureFile.objects.all()
+    if scheduled_only:
+        files = files.filter(request__privacy_due_at__isnull=False, request__status="completed")
     for identity in list(
-        AccountProfileErasureFile.objects.filter(deleted_at__isnull=True, held_reason="")
+        files.filter(deleted_at__isnull=True, held_reason="")
         .order_by("updated_at")
         .values_list("pk", flat=True)[:limit]
     ):

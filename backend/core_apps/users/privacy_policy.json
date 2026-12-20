@@ -1,0 +1,18 @@
+{
+  "en": {
+    "title": "Deletion timing and data retention",
+    "summary": "We delete data that is no longer needed and restrict access to records retained for a documented purpose.",
+    "timingLabel": "Account-deletion processing time",
+    "timing": "We aim to complete a verified deletion request within 30 days. Ownership verification and outstanding rental, payment or dispute obligations may delay the affected part of the request. We explain the reason and the next review date. Requesting deletion does not cancel an obligation.",
+    "retentionLabel": "Retained data, reasons and retention periods",
+    "retention": "At closure, we disable sign-in, revoke sessions, remove or anonymize editable profile details, social sign-in links, private notes, favorites, saved listings, search-alert details and notification device tokens. Identity-document copies are scheduled for deletion at the 30-day request deadline after closure, unless a documented exception requires them. We keep the verification outcome and date. Detailed security and closure information is minimized 90 days after closure unless needed for a documented security case. Closure-contact email is removed after successful delivery, or within 30 days after closure. Contractual, financial and shared dispute records are handled separately: only necessary records are retained for the applicable legal or rights-protection period, with an explained reason and review date. Retention exceptions must be reviewed within 90 days; a review date is not a promise to delete records still legally required. Backups follow their separate retention cycle; we target a maximum of 90 days, subject to verified hosting settings. You can request the categories, reason and applicable retention period for your records from support."
+  },
+  "ar": {
+    "title": "مدة الحذف والاحتفاظ بالبيانات",
+    "summary": "نحذف البيانات التي لم تعد لازمة، ونقيّد الوصول إلى السجلات المحتفظ بها لسبب موثّق.",
+    "timingLabel": "مدة معالجة طلب حذف الحساب",
+    "timing": "نستهدف إنهاء طلب الحذف خلال 30 يومًا بعد التحقق من ملكية الحساب. قد تؤخر إجراءات التحقق أو التزامات إيجار أو دفع أو نزاع قائم الجزء المرتبط بها من الطلب؛ ونوضح السبب وموعد المراجعة التالية. طلب الحذف لا يلغي الالتزامات القائمة.",
+    "retentionLabel": "البيانات المحتفظ بها وأسباب ومدة الاحتفاظ",
+    "retention": "عند إغلاق الحساب نعطّل الدخول ونلغي الجلسات، ونحذف أو نجهّل بيانات الملف الشخصي القابلة للتعديل وروابط الدخول الاجتماعي والملاحظات الخاصة والمفضلة والمحفوظات وتفاصيل تنبيهات البحث ورموز أجهزة الإشعارات. تُجدول نسخ مستندات الهوية للحذف عند مهلة الطلب البالغة 30 يومًا بعد اكتمال الإغلاق، ما لم يستلزم استثناء موثّق الاحتفاظ بها؛ وتبقى نتيجة التوثيق وتاريخه. تُقلَّص تفاصيل الأمان وطلب الإغلاق بعد 90 يومًا من الإغلاق، إلا إذا لزمت لحالة أمنية موثّقة. يُحذف بريد التواصل لطلب الإغلاق بعد نجاح إرسال الإشعار أو خلال 30 يومًا من الإغلاق. تُعالج العقود والسجلات المالية وأدلة النزاعات والرسائل المشتركة بصورة مستقلة: نحتفظ بالقدر اللازم للمدة القانونية أو لحماية الحقوق، مع توضيح السبب وموعد المراجعة. تُراجع استثناءات الاحتفاظ خلال 90 يومًا؛ وموعد المراجعة لا يعني حذف سجلات ما زال الاحتفاظ بها واجبًا. للنسخ الاحتياطية دورة حفظ مستقلة؛ ونستهدف حدًا أقصى 90 يومًا، رهن التحقق من إعدادات الاستضافة. يمكن طلب أنواع السجلات المحتفظ بها وسببها ومدة الاحتفاظ المنطبقة من الدعم."
+  }
+}

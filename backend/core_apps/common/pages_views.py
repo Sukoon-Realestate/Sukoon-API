@@ -48,6 +48,21 @@ class StaticPageAPIView(APIView):
             "updated_at": page_info.updated_at,
             "revision": page_info.revision,
         }
+        if slug == "privacy-policy":
+            from pathlib import Path
+            import json
+            from datetime import datetime
+            from django.utils import timezone
+            from django.conf import settings
+
+            policy = json.loads((Path(settings.BASE_DIR) / "core_apps/users/privacy_policy.json").read_text())[language]
+            data["content"] += "\n\n" + policy["timingLabel"] + "\n" + policy["timing"]
+            data["content"] += "\n\n" + policy["retentionLabel"] + "\n" + policy["retention"]
+            data["revision"] += 1
+            policy_date = datetime(2026, 12, 20)
+            if timezone.is_aware(page_info.updated_at):
+                policy_date = timezone.make_aware(policy_date)
+            data["updated_at"] = max(page_info.updated_at, policy_date)
         serializer = self.serializer_class(data)
         response = Response(serializer.data, status=status.HTTP_200_OK)
         response["Cache-Control"] = "public, max-age=0, must-revalidate"

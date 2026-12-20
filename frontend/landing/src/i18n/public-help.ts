@@ -1,3 +1,5 @@
+import privacyPolicy from "./account-retention-policy.json";
+
 export const publicHelp = {
   en: {
     navigation: "Help and legal pages",
@@ -9,14 +11,7 @@ export const publicHelp = {
     deletionLink: "Request account deletion",
     supportLink: "Contact support",
     emailLabel: "Email",
-    policyDetails: {
-      title: "Deletion timing and data retention",
-      draft: "Draft placeholders — details to be completed.",
-      timingLabel: "Account-deletion processing time",
-      timingPlaceholder: "[ADD APPROVED DELETION PROCESSING TIME]",
-      retentionLabel: "Retained data, reasons and retention periods",
-      retentionPlaceholder: "[ADD RETAINED DATA, REASONS AND RETENTION PERIODS]",
-    },
+    policyDetails: privacyPolicy.en,
     deletion: {
       intro: "You can request deletion of your Sukoon account and associated personal data here, even if you have uninstalled the app.",
       requestTitle: "Request deletion by email",
@@ -64,14 +59,7 @@ export const publicHelp = {
     deletionLink: "طلب حذف الحساب",
     supportLink: "التواصل مع الدعم",
     emailLabel: "البريد الإلكتروني",
-    policyDetails: {
-      title: "مدة الحذف والاحتفاظ بالبيانات",
-      draft: "حقول مؤقتة في المسودة — تُستكمل التفاصيل لاحقًا.",
-      timingLabel: "مدة معالجة طلب حذف الحساب",
-      timingPlaceholder: "[أضف مدة معالجة طلب الحذف المعتمدة]",
-      retentionLabel: "البيانات المحتفظ بها وأسباب ومدة الاحتفاظ",
-      retentionPlaceholder: "[أضف البيانات المحتفظ بها وأسباب ومدة الاحتفاظ]",
-    },
+    policyDetails: privacyPolicy.ar,
     deletion: {
       intro: "يمكنك من هنا طلب حذف حسابك في سكون والبيانات الشخصية المرتبطة به، حتى إذا حذفت التطبيق من جهازك.",
       requestTitle: "طلب الحذف عبر البريد الإلكتروني",

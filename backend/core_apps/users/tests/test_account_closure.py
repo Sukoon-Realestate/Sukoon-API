@@ -230,7 +230,7 @@ def test_completion_revokes_sessions_and_erases_profile_without_private_push(
     assert not DecisionNotebookVersion.objects.filter(notebook_id=notebook.pk).exists()
     assert not DecisionNotebookConflict.objects.filter(notebook_id=notebook.pk).exists()
     assert not AuthSession.objects.filter(user=user, revoked_at__isnull=True).exists()
-    assert Notification.objects.filter(user=user).count() == 1
+    assert not Notification.objects.filter(user=user).exists()
     with pytest.raises(Exception) as error:
         validate_session(user, login.auth)
     assert getattr(error.value, "status_code", None) == 401
