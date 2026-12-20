@@ -16,6 +16,7 @@ class AdminPropertyItemSerializer(serializers.ModelSerializer):
     time = serializers.SerializerMethodField()
     imagesCount = serializers.SerializerMethodField()
     riskLevel = serializers.SerializerMethodField()
+    location = serializers.SerializerMethodField()
 
     class Meta:
         model = Property
@@ -31,11 +32,15 @@ class AdminPropertyItemSerializer(serializers.ModelSerializer):
             "time",
             "imagesCount",
             "riskLevel",
+            "location",
             "is_verified",
             "district_pending_review",
             "created_at",
         ]
         read_only_fields = fields
+
+    def get_location(self, obj):
+        return "، ".join(part.strip() for part in (obj.district, obj.city.name if obj.city else "") if part and part.strip())
 
     def get_owner(self, obj):
         return obj.owner.get_full_name or obj.owner.email

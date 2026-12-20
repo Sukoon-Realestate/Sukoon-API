@@ -5,6 +5,19 @@ from core_apps.admin_api.property_pricing import admin_list_price
 
 
 @pytest.mark.django_db
+def test_admin_property_list_includes_location(api_client, superuser, user, make_property):
+    StaffProfile.objects.create(user=superuser, role_name="system_owner")
+    prop = make_property(owner=user, district="حي الجامعة")
+    api_client.force_authenticate(superuser)
+
+    response = api_client.get("/api/v1/admin/properties/")
+
+    assert response.status_code == 200
+    item = next(item for item in response.data["results"] if item["id"] == str(prop.id))
+    assert item["location"] == "حي الجامعة، Cairo"
+
+
+@pytest.mark.django_db
 def test_admin_property_review_shows_each_rental_offer(api_client, superuser, user, make_property):
     StaffProfile.objects.create(user=superuser, role_name="system_owner")
     prop = make_property(owner=user)
