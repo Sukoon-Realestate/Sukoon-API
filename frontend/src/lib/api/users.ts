@@ -31,3 +31,9 @@ export async function unsuspendUser(userId: string): Promise<{ message: string }
     method: 'POST',
   });
 }
+
+export async function manuallyVerifyUser(userId: string, reason: string): Promise<UserItem> {
+  return apiClient<UserItem>(`/api/v1/admin/users/${encodeURIComponent(userId)}/manual-verification/`, {
+    method: 'POST', body: JSON.stringify({ reason }),
+  });
+}

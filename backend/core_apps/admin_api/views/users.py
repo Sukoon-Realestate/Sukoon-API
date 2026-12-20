@@ -90,3 +90,13 @@ class AdminUserUnsuspendAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class AdminUserManualVerificationAPIView(APIView):
+    permission_classes = [IsUserManager]
+
+    def post(self, request, user_id):
+        from core_apps.admin_api.services.user_service import manually_verify_user
+
+        manually_verify_user(user_id, request.user, request.data.get("reason"))
+        return Response(get_admin_user_detail(user_id), status=status.HTTP_200_OK)

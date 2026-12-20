@@ -8,7 +8,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { useToast } from '@/components/ui/Toast';
 import { ArrowRight, Building2, CalendarCheck, Flag, History, UserCheck, UserRoundX, UserX } from 'lucide-react';
-import { fetchUserDetail, suspendUser, unsuspendUser } from '@/lib/api/users';
+import { fetchUserDetail, manuallyVerifyUser, suspendUser, unsuspendUser } from '@/lib/api/users';
 import { UserItem } from '@/lib/api/types';
 import { Avatar, Empty, Panel, Stats, StatusPill } from '@/components/admin/ui';
 
@@ -21,6 +21,8 @@ function UserProfileContent({ userId }: { userId: string }) {
   const [user, setUser] = useState<UserItem | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [showSuspendModal, setShowSuspendModal] = useState(false);
+  const [showManualVerification, setShowManualVerification] = useState(false);
+  const [verificationReason, setVerificationReason] = useState('');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -56,6 +58,21 @@ function UserProfileContent({ userId }: { userId: string }) {
       showToast('تعذر تحديث حالة الحساب. لم يتغير شيء.', 'error');
     } finally {
       setShowSuspendModal(false);
+    }
+  };
+
+  const handleManualVerification = async () => {
+    if (!user || verificationReason.trim().length < 10) {
+      showToast('اكتب سبب التوثيق اليدوي في 10 أحرف على الأقل.', 'error');
+      throw new Error('Reason required');
+    }
+    try {
+      setUser(await manuallyVerifyUser(user.id, verificationReason.trim()));
+      setVerificationReason('');
+      showToast('تم تسجيل التوثيق اليدوي.', 'success');
+    } catch (error) {
+      showToast('تعذر تأكيد التوثيق. راجع الحالة قبل المحاولة مجددًا.', 'error');
+      throw error;
     }
   };
 
@@ -132,6 +149,7 @@ function UserProfileContent({ userId }: { userId: string }) {
               <div><dt>تاريخ الانضمام</dt><dd>{user.regDate || 'غير مسجل'}</dd></div>
               <div><dt>تقييم السلوك</dt><dd style={{ color: 'var(--muted)', fontWeight: 500 }} title="لم تُقدَّم بيانات تقييم موثوقة لهذا الحساب.">غير متاح</dd></div>
             </dl>
+            {user.kycStatus !== 'موثق' && !suspended && !banned && <button type="button" className="ui-btn ui-btn-primary ui-btn-block" style={{ marginTop: '1rem' }} onClick={() => setShowManualVerification(true)}>توثيق يدوي بدون مستندات</button>}
             {user.kycStatus === 'قيد المراجعة' && <Link href="/kyc" className="ui-btn ui-btn-block" style={{ marginTop: '1rem' }}>فتح طابور التوثيق</Link>}
           </Panel>
 
@@ -166,6 +184,17 @@ function UserProfileContent({ userId }: { userId: string }) {
         </div>
       </div>
 
+      <ConfirmModal
+        isOpen={showManualVerification}
+        onCancel={() => setShowManualVerification(false)}
+        onConfirm={handleManualVerification}
+        title={`توثيق ${user.name} يدويًا`}
+        description="سيُمنح الحساب حالة موثّق دون رفع مستندات. تأكد من الهوية بطريقة مستقلة واكتب أساس قرارك؛ يُسجَّل اسم المسؤول والسبب."
+        confirmLabel="تأكيد التوثيق اليدوي" confirmVariant="warning"
+      >
+        <label htmlFor="manual-verification-reason">سبب التوثيق وطريقة التحقق</label>
+        <textarea id="manual-verification-reason" value={verificationReason} onChange={(event) => setVerificationReason(event.target.value)} minLength={10} maxLength={1000} rows={3} className="ui-input" />
+      </ConfirmModal>
       <ConfirmModal
         isOpen={showSuspendModal}
         onConfirm={handleToggleSuspend}

@@ -1,4 +1,5 @@
 from django.urls import path
+from .views.users import AdminUserManualVerificationAPIView
 from .views.support import AdminSupportDetailAPIView, AdminSupportTeamAPIView, AdminSupportReceiptAPIView
 from .views.session import AdminSessionAPIView
 from .views.followups import AdminFollowupsAPIView
@@ -70,6 +71,8 @@ urlpatterns = [
     path("users/<str:user_id>/suspend/", AdminUserSuspendAPIView.as_view(), name="admin-user-suspend-str"),
     path("users/<uuid:user_id>/unsuspend/", AdminUserUnsuspendAPIView.as_view(), name="admin-user-unsuspend"),
     path("users/<str:user_id>/unsuspend/", AdminUserUnsuspendAPIView.as_view(), name="admin-user-unsuspend-str"),
+
+    path("users/<uuid:user_id>/manual-verification/", AdminUserManualVerificationAPIView.as_view(), name="admin-user-manual-verification"),
 
     # KYC verification queue
     path("kyc/<uuid:submission_id>/media/<slug:field>/", AdminKYCIdentityMediaAPIView.as_view(), name="admin-kyc-media"),

@@ -99,11 +99,11 @@ def get_admin_user_detail(user_id):
             }
         )
     if profile:
-        for kyc in profile.kyc_submissions.order_by("-created_at")[:3]:
+        for kyc in profile.kyc_submissions.select_related("reviewer").order_by("-created_at")[:3]:
             activity_log.append(
                 {
                     "id": f"kyc-{kyc.id}",
-                    "title": f"تحديث حالة التوثيق إلى: {kyc.get_status_display()}",
+                    "title": (f"توثيق يدوي بدون مستندات — {kyc.reviewer.email if kyc.reviewer else 'مسؤول غير متاح'} — {kyc.notes}" if kyc.evidence_snapshot.get("method") == "manual_admin_no_documents" else f"تحديث حالة التوثيق إلى: {kyc.get_status_display()}"),
                     "time": kyc.created_at.strftime("%Y-%m-%d %H:%M"),
                     "type": "kyc",
                 }
@@ -205,3 +205,36 @@ def unsuspend_user(user_id, admin_user):
 
     logger.info("account_reactivated actor=%s", admin_user.pk)
     return user
+
+
+@transaction.atomic
+def manually_verify_user(user_id, admin_user, reason):
+    """Record an explicit administrative identity decision without document upload."""
+    from django.utils import timezone
+    from core_apps.admin_api.permissions import require_staff_actor
+    from core_apps.profiles.models import Profile
+
+    actor = require_staff_actor(admin_user, {"system_owner", "main_admin"}, lock=True)
+    if not isinstance(reason, str) or not 10 <= len(reason.strip()) <= 1000:
+        raise ValidationError("A reason of 10 to 1000 characters is required.")
+    target = _get_user_by_identifier(user_id)
+    target = User.objects.select_for_update().get(pk=target.pk)
+    if target.pk == actor.pk or target.is_superuser or hasattr(target, "staff_profile"):
+        raise ValidationError("Administrative accounts cannot be manually verified here.")
+    if not target.is_active or target.closed_at is not None:
+        raise ValidationError("Only active accounts may be verified.")
+    if target.is_verified:
+        raise ValidationError("This account is already verified.")
+    profile, _ = Profile.objects.get_or_create(user=target)
+    profile = Profile.objects.select_for_update().get(pk=profile.pk)
+    now = timezone.now()
+    profile.kyc_submissions.filter(superseded_at__isnull=True).update(superseded_at=now)
+    KYCSubmission.objects.create(
+        profile=profile, status=KYCSubmission.Status.APPROVED, reviewer=actor,
+        reviewed_at=now, notes=reason.strip(),
+        evidence_snapshot={"method": "manual_admin_no_documents"},
+    )
+    target.is_verified = True
+    target.save(update_fields=["is_verified"])
+    logger.info("identity_manual_verified target=%s actor=%s", target.pk, actor.pk)
+    return target
