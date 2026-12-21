@@ -58,8 +58,9 @@ class StaticPageAPIView(APIView):
             policy = json.loads((Path(settings.BASE_DIR) / "core_apps/users/privacy_policy.json").read_text())[language]
             data["content"] += "\n\n" + policy["timingLabel"] + "\n" + policy["timing"]
             data["content"] += "\n\n" + policy["retentionLabel"] + "\n" + policy["retention"]
-            data["revision"] += 1
-            policy_date = datetime(2026, 12, 20)
+            data["content"] += "\n\n" + policy["servicesLabel"] + "\n" + policy["services"]
+            data["revision"] += 2
+            policy_date = datetime(2026, 12, 21)
             if timezone.is_aware(page_info.updated_at):
                 policy_date = timezone.make_aware(policy_date)
             data["updated_at"] = max(page_info.updated_at, policy_date)
