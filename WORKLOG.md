@@ -1987,3 +1987,18 @@ Sprint 3 final regression work: all 497 original records reconciled, including 4
   - Deploy order: backend first. A new app on the old backend shows every request as not understood.
   - Not run: `make test-baseline-mvp` / `test-baseline-restoration`. Not committed or deployed.
 - **Files:** `backend/core_apps/features/planning_discovery_views_parts/{assistant_understanding.py,assistant_grounding.py,assistant_reply.py,tenant_assistant_turns.py,catalog_matches.py}`, `backend/core_apps/properties/catalog_labels.py`, `backend/core_apps/features/tests/{test_tenant_assistant_understanding.py,test_planning_boundaries.py}`; mobile files in the `sokoun` repo.
+
+## 2026-12-25
+
+### Chat WebSocket Redis timeouts and JWT exposure in production logs
+- **What:** Stopped chat WebSocket handshakes from hanging and failing on silently dropped Redis connections, removed access tokens from server logs, and moved the minute-by-minute Paymob reconcile summary from WARNING to INFO.
+- **Why:** Production logs showed `redis.exceptions.TimeoutError: Timeout reading from 10.114.0.4:6379` (Errno 110) in `ChatConsumer.connect` → `channel_layer.group_add` about 16 times in 21 hours, every time after an idle period. uvicorn also logged every `/ws/chat/?token=<JWT>` handshake with a live 24-hour access token.
+- **Details:**
+  - Cause: Redis runs on a separate 512 MB droplet in the fra1 VPC (healthy: at least 155 MB available, load5 at most 0.5). Idle pooled sockets were dropped silently, and with no keepalive or timeout the next command waited out the kernel TCP timeout.
+  - `REDIS_CLIENT_OPTIONS` (TCP keepalive 60/10/3, 30 s health-check PING, 5 s connect, 15 s socket timeout, which stays above channels_redis' 5 s BZPOPMIN, plus retry on timeout) now applies to the channel layer and the production cache. Celery broker and result backend get keepalive and health checks.
+  - Reproduced with a local RESP stub that drops existing sockets: the old config hung on the second `group_add`; the new one reconnected after one socket timeout.
+  - `core_apps.common.log_redaction` filters `token`/`access`/`refresh` query values on the `uvicorn.*` and `gunicorn.access` loggers and is installed from `config/asgi.py`. Verified end-to-end through gunicorn + UvicornWorker (zero leaks).
+  - Shipped in 2aea30ff (2026-12-19). Production logs from 2026-12-25 show no Redis errors, but they also contain no WebSocket traffic yet.
+  - The doubled experience/preferences calls in the mobile app (one `ExperienceRuntime` per kept-alive tab) were fixed in sokoun cc085ad8. The district loop and `?x=1` property calls seen in the same logs came from a Claude session running curl, not from the app.
+  - Follow-ups for the tech lead: the DO app spec stores most secrets as plain values instead of SECRET type and runs with `DEBUG=True`. The chat token is still sent in the URL; moving it to a subprotocol or first message needs a coordinated app release. Tokens already logged before 2026-12-19 are in DO's log history.
+- **Files:** `backend/config/settings/base.py`, `backend/config/settings/production.py`, `backend/config/asgi.py`, `backend/core_apps/common/log_redaction.py`, `backend/core_apps/common/test_log_redaction.py`, `backend/core_apps/features/tasks.py`.
