@@ -1,5 +1,6 @@
 """Individual/owner appointment negotiation; no rental or attendance decisions."""
 
+import uuid
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from django.db import transaction
@@ -33,16 +34,12 @@ def instant(day, time):
     return datetime.combine(day, time).replace(tzinfo=ZoneInfo("Africa/Cairo"))
 
 
-def availability(visit):
-    now = timezone.now()
-    first_day = timezone.localdate()
-    last_day = first_day + timedelta(days=180)
-    intervals = closure_intervals(
-        visit.property,
-        instant(first_day, datetime.min.time()),
-        instant(last_day + timedelta(days=1), datetime.min.time()),
-    )
-    busy = set(
+HORIZON_DAYS = 180
+
+
+def _bookings(visit, first_day, last_day):
+    """Confirmed (date, time) pairs of the owner or the renter elsewhere."""
+    return set(
         PropertyVisit.objects.filter(
             visit_date__gte=first_day,
             visit_date__lte=last_day,
@@ -56,6 +53,18 @@ def availability(visit):
         .exclude(pk=visit.pk)
         .values_list("visit_date", "visit_time")
     )
+
+
+def availability(visit):
+    now = timezone.now()
+    first_day = timezone.localdate()
+    last_day = first_day + timedelta(days=HORIZON_DAYS)
+    intervals = closure_intervals(
+        visit.property,
+        instant(first_day, datetime.min.time()),
+        instant(last_day + timedelta(days=1), datetime.min.time()),
+    )
+    busy = _bookings(visit, first_day, last_day)
     slots = []
     for slot in OwnerAvailabilitySlot.objects.filter(
         property=visit.property,
@@ -98,6 +107,36 @@ def availability(visit):
         }
     )
     return slots, revision
+
+
+def custom_choice(visit, day, at_time):
+    """A freely picked time as a proposal choice, or None when it cannot be
+    booked: past, beyond the horizon, the current appointment, closed, or
+    taken by another confirmed viewing of either party."""
+    at_time = at_time.replace(second=0, microsecond=0, tzinfo=None)
+    at = instant(day, at_time)
+    today = timezone.localdate()
+    if (
+        at <= timezone.now()
+        or day > today + timedelta(days=HORIZON_DAYS)
+        or (visit.visit_date == day and visit.visit_time == at_time)
+        or (day, at_time) in _bookings(visit, day, day)
+        or slot_in_closure(visit.property, day, at_time)
+    ):
+        return None
+    return {
+        "id": str(
+            uuid.uuid5(
+                uuid.NAMESPACE_URL,
+                f"sokoun:viewing:{visit.id}:{day.isoformat()}T{at_time:%H:%M}",
+            )
+        ),
+        "date": day.isoformat(),
+        "time": at_time.strftime("%H:%M"),
+        "end_time": None,
+        "starts_at": at.isoformat(),
+        "custom": True,
+    }
 
 
 def proposal_projection(row):
@@ -189,10 +228,27 @@ def command(visit, actor, body):
         slots, revision = availability(visit)
         if revision != body["availability_revision"]:
             raise IdempotencyConflict("Availability changed. Refresh and review again.")
-        ids = {str(identity) for identity in body["slot_ids"]}
+        ids = {str(identity) for identity in body.get("slot_ids", [])}
         choices = [slot for slot in slots if slot["id"] in ids]
         if len(choices) != len(ids):
             raise IdempotencyConflict("A selected time is no longer available.")
+        for wanted in body.get("custom_times", []):
+            hhmm = wanted["time"].strftime("%H:%M")
+            # A free pick that matches an open time is that open time.
+            same = next(
+                (
+                    s
+                    for s in slots
+                    if s["date"] == wanted["date"].isoformat() and s["time"] == hhmm
+                ),
+                None,
+            )
+            choice = same or custom_choice(visit, wanted["date"], wanted["time"])
+            if choice is None:
+                raise ValidationError("A suggested time is not available.")
+            if all(c["id"] != choice["id"] for c in choices):
+                choices.append(choice)
+        choices.sort(key=lambda c: c["starts_at"])
         if (
             visit.time_proposals.filter(
                 proposer=actor, state="open", expires_at__gt=timezone.now()
@@ -232,16 +288,30 @@ def command(visit, actor, body):
                 raise IdempotencyConflict(
                     "The original appointment changed. Refresh before accepting."
                 )
-            slots, revision = availability(visit)
-            selected = next(
-                (
-                    slot
-                    for slot in slots
-                    if slot["id"] == str(body["slot_id"]) and slot in row.choices
-                ),
-                None,
+            chosen = next(
+                (c for c in row.choices if c["id"] == str(body["slot_id"])), None
             )
-            if not selected or revision != row.availability_revision:
+            if chosen and chosen.get("custom"):
+                # Free picks are checked again on their own; changes to the
+                # owner's open times do not affect them.
+                selected = custom_choice(
+                    visit,
+                    datetime.fromisoformat(chosen["date"]).date(),
+                    datetime.strptime(chosen["time"], "%H:%M").time(),
+                )
+                fresh = selected is not None
+            else:
+                slots, revision = availability(visit)
+                selected = next(
+                    (
+                        slot
+                        for slot in slots
+                        if slot["id"] == str(body["slot_id"]) and slot in row.choices
+                    ),
+                    None,
+                )
+                fresh = revision == row.availability_revision
+            if not selected or not fresh:
                 raise IdempotencyConflict(
                     "The proposed time is no longer available. The original appointment is retained."
                 )

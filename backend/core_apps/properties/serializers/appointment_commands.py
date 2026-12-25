@@ -13,6 +13,11 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 
+class CustomViewingTime(serializers.Serializer):
+    date = serializers.DateField()
+    time = serializers.TimeField(format="%H:%M")
+
+
 class ViewingTimeCommand(serializers.Serializer):
     request_key = serializers.UUIDField()
     action = serializers.ChoiceField(
@@ -21,7 +26,11 @@ class ViewingTimeCommand(serializers.Serializer):
     expected_visit_revision = serializers.IntegerField(min_value=1, required=False)
     availability_revision = serializers.CharField(max_length=64, required=False)
     slot_ids = serializers.ListField(
-        child=serializers.UUIDField(), min_length=1, max_length=3, required=False
+        child=serializers.UUIDField(), max_length=3, required=False
+    )
+    # Times the proposer picks freely, beside the owner's open times.
+    custom_times = serializers.ListField(
+        child=CustomViewingTime(), max_length=3, required=False
     )
     proposal_id = serializers.UUIDField(required=False)
     expected_proposal_revision = serializers.IntegerField(min_value=1, required=False)
@@ -29,7 +38,7 @@ class ViewingTimeCommand(serializers.Serializer):
 
     def validate(self, data):
         required = (
-            ["expected_visit_revision", "availability_revision", "slot_ids"]
+            ["expected_visit_revision", "availability_revision"]
             if data["action"] == "propose"
             else ["proposal_id", "expected_proposal_revision"]
         )
@@ -39,6 +48,16 @@ class ViewingTimeCommand(serializers.Serializer):
             raise ValidationError("Refresh and select the complete proposal details.")
         if "slot_ids" in data and len(set(data["slot_ids"])) != len(data["slot_ids"]):
             raise ValidationError("Choose distinct viewing times.")
+        if data["action"] == "propose":
+            custom = data.get("custom_times", [])
+            count = len(data.get("slot_ids", [])) + len(custom)
+            if count == 0:
+                raise ValidationError("Refresh and select the complete proposal details.")
+            if count > 3:
+                raise ValidationError("Choose up to three viewing times.")
+            keys = {(c["date"], c["time"].replace(second=0, microsecond=0)) for c in custom}
+            if len(keys) != len(custom):
+                raise ValidationError("Choose distinct viewing times.")
         return data
 
 

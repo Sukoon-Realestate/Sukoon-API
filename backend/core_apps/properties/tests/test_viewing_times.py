@@ -154,3 +154,67 @@ def test_only_current_parties_in_individual_context_can_propose_up_to_three(arra
     PropertyVisit.objects.filter(pk=visit.pk).update(renter_workspace='student')
     assert call(visit, owner).status_code == 403
     assert call(visit, renter).status_code == 403
+
+
+def propose_custom(visit, actor, times, slots=()):
+    state = call(visit, actor).data
+    body = {'request_key': str(uuid.uuid4()), 'action': 'propose',
+        'expected_visit_revision': state['visit_revision'], 'availability_revision': state['availability_revision'],
+        'custom_times': [{'date': d.isoformat(), 'time': t} for d, t in times]}
+    if slots:
+        body['slot_ids'] = [state['slots'][i]['id'] for i in slots]
+    return call(visit, actor, body)
+
+
+def test_renter_suggests_own_times_and_owner_accepts_one(arranged):
+    visit, owner, renter, day = arranged
+    later = day + timedelta(days=1)
+    response = propose_custom(visit, renter, [(later, '16:30'), (later, '18:00')], slots=[0])
+    assert response.status_code == 200, response.data
+    proposal = response.data['proposals'][0]
+    assert [c['time'] for c in proposal['choices']] == ['10:00', '16:30', '18:00']
+    assert [bool(c.get('custom')) for c in proposal['choices']] == [False, True, True]
+    # Owner's open times changing does not void a free pick.
+    OwnerAvailabilitySlot.objects.create(property=visit.property, owner=owner, date=day, time=time(15))
+    body = {**accept_body(proposal), 'slot_id': proposal['choices'][1]['id']}
+    assert call(visit, renter, body).status_code == 403
+    accepted = call(visit, owner, body)
+    assert accepted.status_code == 200, accepted.data
+    visit.refresh_from_db()
+    assert (visit.visit_date, visit.visit_time) == (later, time(16, 30))
+
+
+def test_free_pick_matching_an_open_time_uses_that_time(arranged):
+    visit, owner, renter, day = arranged
+    response = propose_custom(visit, renter, [(day, '11:00')])
+    assert response.status_code == 200, response.data
+    choice = response.data['proposals'][0]['choices'][0]
+    assert not choice.get('custom')
+    assert choice['id'] == str(OwnerAvailabilitySlot.objects.get(property=visit.property, time=time(11)).id)
+
+
+def test_unbookable_free_picks_are_refused(arranged, superuser):
+    visit, owner, renter, day = arranged
+    past = timezone.localdate() - timedelta(days=1)
+    assert propose_custom(visit, renter, [(past, '10:00')]).status_code == 400
+    assert propose_custom(visit, renter, [(day, '09:00')]).status_code == 400  # current appointment
+    assert propose_custom(visit, renter, [(day + timedelta(days=400), '10:00')]).status_code == 400
+    assert propose_custom(visit, renter, [(day, '17:00'), (day, '17:00')]).status_code == 400
+    assert propose_custom(visit, renter, [(day, '17:00'), (day, '18:00')], slots=[0, 1]).status_code == 400
+    other = _create_published_property(owner=owner, price=2000)
+    PropertyVisit.objects.create(property=other, tenant=superuser, status='confirmed',
+        visit_date=day, visit_time=time(17))
+    assert propose_custom(visit, renter, [(day, '17:00')]).status_code == 400
+    assert not visit.time_proposals.exists()
+
+
+def test_free_pick_taken_before_acceptance_keeps_original(arranged, superuser):
+    visit, owner, renter, day = arranged
+    response = propose_custom(visit, renter, [(day, '19:00')])
+    proposal = response.data['proposals'][0]
+    other = _create_published_property(owner=owner, price=2000)
+    PropertyVisit.objects.create(property=other, tenant=superuser, status='confirmed',
+        visit_date=day, visit_time=time(19))
+    assert call(visit, owner, accept_body(proposal)).status_code == 409
+    visit.refresh_from_db()
+    assert visit.visit_time == time(9)
